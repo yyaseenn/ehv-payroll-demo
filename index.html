@@ -342,7 +342,8 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,Arial,
 .logo{display:flex;align-items:center;gap:8px;padding:18px 18px 14px;font-weight:600;color:#fff;font-size:16px}
 .lg-box{background:#fff;color:#1438d6;font-weight:800;font-size:12px;padding:2px 5px;border-radius:3px;letter-spacing:.03em}
 .side nav{display:flex;flex-direction:column;padding:6px 10px}
-.nv{padding:9px 12px;border-radius:6px;color:#aeb9cc;font-size:14px;cursor:default}
+.nv{padding:9px 12px;border-radius:6px;color:#aeb9cc;font-size:14px;cursor:pointer;background:none;border:0;text-align:left;font-family:inherit;width:100%}
+.nv:hover{background:#16233d;color:#fff}.nv:focus-visible{outline:2px solid #6f8cff;outline-offset:-2px}
 .nv.on{background:#1b2a47;color:#fff;font-weight:600}
 .side-foot{margin-top:auto;padding:14px 18px 18px;display:flex;flex-direction:column;gap:6px;border-top:1px solid #16233b;font-size:12.5px}
 .side-foot button{background:none;border:0;color:#c9d2e3;text-align:left;padding:4px 0;font-size:13px}
@@ -596,7 +597,7 @@ body.touring .backdrop{z-index:170}
 <aside class="side" aria-label="Main menu">
   <div class="logo"><span class="lg-box">EHV</span><span>Payroll</span></div>
   <nav>
-    <a class="nv">Dashboard</a><a class="nv">Employees</a><a class="nv">Timesheets</a><a class="nv on">Pay Runs</a><a class="nv">Approvals</a><a class="nv">Reports</a><a class="nv">Settings</a>
+    <button class="nv" data-action="nav" data-go="dashboard" id="nav-dashboard">Dashboard</button><button class="nv" data-action="nav" data-go="employees" id="nav-employees">Employees</button><button class="nv" data-action="nav" data-go="timesheets" id="nav-timesheets">Timesheets</button><button class="nv on" data-action="nav" data-go="payruns" id="nav-payruns">Pay Runs</button><button class="nv" data-action="nav" data-go="approvals" id="nav-approvals">Approvals</button><button class="nv" data-action="nav" data-go="reports" id="nav-reports">Reports</button><button class="nv" data-action="nav" data-go="settings" id="nav-settings">Settings</button>
   </nav>
   <div class="side-foot"><button data-action="intro-open" data-i="0" id="btn-intro">Introduction</button><button data-action="tour-start" id="btn-tour">Guided tour</button><button data-action="why" id="btn-why">Sources</button><button data-action="reset">Reset demo</button><span>Concept by Yaseen Shafi · sample data</span></div>
 </aside>
@@ -741,7 +742,7 @@ seed=function(){const st=_seed0();st.paidAt=null;
   st.explained={};st.preparedBy=null;st.approvedBy=null;
   return st;};
 let S=seed();
-let ui={tab:"employees", sheet:null, busy:false, introDismissed:false, site:"", role:"hr", slipLang:null};
+let ui={tab:"employees", nav:"payruns", sheet:null, busy:false, introDismissed:false, site:"", role:"hr", slipLang:null};
 
 /* ---------- money (integer fils only) ---------- */
 function m(f){const neg=f<0,v=Math.abs(Math.round(f));const s=Math.floor(v/100).toLocaleString("en-US")+"."+String(v%100).padStart(2,"0");return (neg?"−":"")+s;}
@@ -860,6 +861,8 @@ function render(){
   const t=totals(),items=reviewItems(),open=items.length,lc=S.lastChange;
   if(!ui.tab||!["employees","exceptions","timesheets","projects","activity"].includes(ui.tab))ui.tab="employees";
   document.querySelectorAll(".roles button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.role===ui.role));
+  if(["employees","timesheets","reports","approvals"].includes(ui.nav)&&TAB_NAV[ui.tab]!==ui.nav)ui.nav="payruns";
+  document.querySelectorAll(".nv").forEach(b=>{const on=b.dataset.go===(ui.nav||"payruns");b.classList.toggle("on",on);if(on)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");});
   const otTot=S.employees.reduce((a,e)=>a+calc(e).ot,0),otH=S.employees.reduce((a,e)=>a+calc(e).hours,0);
   const novTot=S.employees.reduce((a,e)=>a+e.nov,0),dNov=t.net-novTot;
   const bdg=S.status==="draft"?'<span class="bdg draft">Draft</span>':S.status==="submitted"?'<span class="bdg pend">Pending approval</span>':S.status==="approved"?'<span class="bdg ok">Approved</span>':'<span class="bdg ok">Paid</span>';
@@ -1086,6 +1089,29 @@ function aboutPanel(){
 }
 
 /* ---------- sheets ---------- */
+const TAB_NAV={employees:"employees",timesheets:"timesheets",projects:"reports",exceptions:"approvals",activity:"payruns"};
+function goNav(k){
+  closeSheet();
+  const to={employees:"employees",timesheets:"timesheets",reports:"projects",approvals:"exceptions"}[k];
+  if(k==="settings"){openSettings();return;}
+  ui.nav=k;if(to)ui.tab=to;render();
+  const target=k==="dashboard"?document.querySelector(".sumc"):to&&k!=="approvals"?document.querySelector(".tabs2"):document.getElementById("app");
+  (target||document.getElementById("app")).scrollIntoView({behavior:"smooth",block:"start"});
+}
+function openSettings(){
+  openSheet("Payroll rules","The rules this demo checks every pay run",
+  `<div class="kv" style="grid-template-columns:1fr auto;row-gap:10px">
+   <span>Daily overtime limit</span><span>2 hours (unless urgent work)</span>
+   <span>Overtime premium</span><span>At least 25% extra</span>
+   <span>Night overtime (10pm–4am)</span><span>At least 50% extra</span>
+   <span>Pay day</span><span>By the 1st of next month</span>
+   <span>End-of-service accrual</span><span>21 days' basic a year (30 after 5 years)</span>
+   <span>Flag pay changes above</span><span>${VAR_LIMIT}% vs last month</span>
+   <span>Who approves</span><span>Finance, not the person who prepared it</span>
+   <span>Salary file</span><span>WPS SIF, checked to the dirham</span></div>
+   <p style="margin:14px 0 0;color:#64748b;font-size:13px">In a real system HR would set these once, and every pay run would be checked against them. Here they're fixed for the demo.</p>`,
+  `<button class="btn primary" data-action="close">Done</button>`);
+}
 function openSheet(title,sub,body,foot,onMount){
   closeSheet();
   const bd=document.createElement("div");bd.className="backdrop";bd.id="sheet";
@@ -1362,7 +1388,7 @@ async function copyCSV(){
 }
 function resetDemo(skipConfirm){
   if(!skipConfirm){openSheet("Reset the demo?","","<p>This puts every amount, review item and approval back to the original sample, and clears the history.</p>",'<button class="btn" data-action="close">Cancel</button><button class="btn primary" data-action="reset-yes" id="btn-reset-yes">Reset demo</button>');return;}
-  S=seed();ui.tab="employees";ui.site="";ui.role="hr";closeSheet();render();toast("Demo reset to the original sample");
+  S=seed();ui.tab="employees";ui.nav="payruns";ui.site="";ui.role="hr";closeSheet();render();toast("Demo reset to the original sample");
 }
 let toastT;
 let toastQuiet=false;
@@ -1436,7 +1462,7 @@ document.addEventListener("click",ev=>{
   const a=b.dataset.action,id=b.dataset.id;
   if(b.disabled)return;
   switch(a){
-    case "tab":ui.tab=b.dataset.tab;render();break;
+    case "tab":ui.tab=b.dataset.tab;ui.nav=TAB_NAV[ui.tab]||"payruns";render();break;
     case "site":ui.site=b.dataset.site;render();break;
     case "edit":openEdit(id);break;
     case "detail":openDetail(id);break;
@@ -1461,6 +1487,7 @@ document.addEventListener("click",ev=>{
     case "lim-keep":limitKeep(id);break;
     case "lim-cap":limitCap(id);break;
     case "why":openWhy();break;
+    case "nav":goNav(b.dataset.go);break;
     case "log":openLog();break;
     case "reset":if(tour.on)tour.stop();resetDemo(false);break;
     case "reset-yes":resetDemo(true);break;
