@@ -1,0 +1,1499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EHV Payroll · demo concept</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%2306101F%22/%3E%3Cpath d=%22M18 4 8 18h7l-2 10 11-15h-7z%22 fill=%22%23E8C56A%22/%3E%3C/svg%3E">
+<meta name="claude:search" content="An interactive monthly payroll pay-run review demo with made-up data, styled as a concept for an electrical contractor with crews on several sites. HR edits an employee's pay with an old/new/difference preview, inspects overtime site timesheets by project, resolves a review queue, opens payslips, and sends the run to a simulated Finance approval that locks it. Works like a payroll register and approval workflow, on phone or laptop.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: EHV's own site voice, short and confident. IDEA: payroll as three site-office steps: check, fix, approve.
+   COLOUR: EHV brand tokens from ehvemc.com: navy #06101F, blue #143CFF, red #F01818, gold #E8C56A, light #F4F7FB.
+   TYPE: Barlow + Barlow Condensed (EHV's web fonts). LAYOUT: navy hero with stat strip, then three numbered steps. */
+:root{color-scheme:light;
+  --navy:#06101F;--navy2:#081834;--navy3:#0d2040;--blue:#143CFF;--red:#F01818;--gold:#E8C56A;--amber:#E8C56A;
+  --ink:#0d1724;--ink2:#334155;--muted:#5b6778;--line:#dde2e9;--line2:#edf0f4;
+  --bg:#F4F7FB;--card:#fff;--accent:#143CFF;--accent-ink:#fff;--accent-soft:#e8eef8;
+  --ok:#156f43;--ok-soft:#e5f3eb;--warn:#7f4c00;--warn-soft:#fff2d9;--bad:#b42318;--bad-soft:#fdeceb;
+  --r:8px;--shadow:0 1px 2px rgba(20,26,34,.06),0 1px 1px rgba(20,26,34,.04);
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;font:15.5px/1.45 Barlow,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;color:var(--ink);background:var(--bg)}
+.num,td.n,.money{font-variant-numeric:tabular-nums}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:var(--accent)}
+.wrap{max-width:1180px;margin:0 auto;padding:0 20px}
+@media(max-width:600px){.wrap{padding:0 14px}}
+
+/* top bar */
+.top{background:var(--navy);color:#fff;border-bottom:3px solid var(--amber)}
+.top .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px}
+.brand{font-weight:600;display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.brand small{display:block;font-weight:400;color:#9fb0c7;font-size:12.5px}
+.mark{flex:none;width:30px;height:30px;border:1.5px solid #3b5274;border-radius:6px;display:grid;place-items:center}
+.top .btn{background:transparent;border-color:#33496b;color:#fff}.top .btn:hover{border-color:#6f86a8}.top .btn.ghost{border-color:transparent;color:#ffd572}
+.top-actions{display:flex;gap:8px;flex-shrink:0}
+.notice{background:#e9edf3;border-bottom:1px solid var(--line);color:var(--ink2);font-size:13px}
+.notice .wrap{padding-top:7px;padding-bottom:7px}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);font-weight:550;white-space:nowrap}
+.btn:hover{border-color:#c9d0d8}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.primary:hover{background:#0f2fd0}
+.btn.ghost{border-color:transparent;background:transparent;color:var(--accent)}
+.btn.small{min-height:34px;padding:0 11px;font-size:14px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn:focus-visible,.tab:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #9db4f5;outline-offset:1px}
+@media(max-width:600px){.btn{min-height:44px}.btn.small{min-height:40px}}
+
+/* run header */
+.run{margin:20px 0 14px}
+.run-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px}
+.run-head h1{font-size:24px;line-height:1.2;margin:0;letter-spacing:-.015em}
+.run-meta{color:var(--muted);font-size:14px}
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600;border:1px solid transparent}
+.pill.draft{background:var(--line2);color:var(--ink2)}
+.pill.sub{background:var(--accent-soft);color:var(--accent)}
+.pill.ok{background:var(--ok-soft);color:var(--ok)}
+.pill.warn{background:var(--warn-soft);color:var(--warn)}
+.pill.bad{background:var(--bad-soft);color:var(--bad)}
+
+.kpis{display:grid;grid-template-columns:1.6fr 1fr 1fr 1fr;gap:12px;margin-top:14px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;box-shadow:var(--shadow);text-align:left}
+.kpi .l{font-size:13px;color:var(--muted)}
+.kpi .v{font-size:20px;font-weight:650;margin-top:2px;letter-spacing:-.01em}
+.kpi.main{background:var(--navy);border-color:var(--navy);color:#fff}.kpi.main .l{color:#a9b8cc}.kpi.main .v{font-size:30px}.kpi.main .was{color:#a9b8cc}.kpi.main .delta{color:#ffd572}
+.kpi .was{font-size:13px;color:var(--muted);margin-top:2px;min-height:18px}
+.kpi.flag{cursor:pointer}
+.kpi.flag{border-left:4px solid var(--amber)}.kpi.flag.clear{border-left-color:var(--ok)}.kpi.flag .v{color:var(--warn)}
+.kpi.flag.clear .v{color:var(--ok)}
+@media(max-width:900px){.kpis{grid-template-columns:1fr 1fr}.kpi.main,.kpi.flag{grid-column:1/-1}.kpi.flag{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.kpi.flag .was{min-height:0}}
+@media(max-width:600px){.kpi.main .v{font-size:28px}.actions .btn{flex:1 1 auto}}
+
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;align-items:center}
+.status-banner{margin-top:14px;border-radius:var(--r);padding:12px 14px;font-size:14px;border:1px solid}
+.status-banner.sub{background:var(--accent-soft);border-color:#c5dbf3;color:#0a3f78}
+.status-banner.ok{background:var(--ok-soft);border-color:#bfe0cc;color:#0f5132}
+
+.receipt{margin-top:14px;background:var(--card);border:1px solid #c5dbf3;border-left:4px solid var(--accent);border-radius:var(--r);padding:12px 14px;display:flex;gap:12px;align-items:flex-start;justify-content:space-between}
+.receipt b{font-weight:650}
+.receipt .lines{font-size:14px;line-height:1.6}
+.delta{color:var(--accent);font-weight:650}
+
+/* tabs */
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:22px 0 0;overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{background:none;border:0;border-bottom:2px solid transparent;padding:10px 12px;font-weight:600;color:var(--muted);white-space:nowrap;min-height:44px}
+.tab[aria-selected=true]{color:var(--ink);border-bottom-color:var(--amber);border-bottom-width:3px}
+.count{display:inline-block;min-width:20px;padding:0 6px;border-radius:999px;background:var(--warn-soft);color:var(--warn);font-size:12px;margin-left:4px;text-align:center}
+.count.zero{background:var(--line2);color:var(--muted)}
+.panel{padding:16px 0 48px}
+@media(max-width:600px){.tab{padding:10px 6px;font-size:14.5px}.tabs{gap:0;justify-content:space-between}.count{margin-left:3px;padding:0 5px}}
+
+/* register table */
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)}
+table.reg{width:100%;border-collapse:collapse}
+.reg th{font-size:12.5px;color:var(--ink2);font-weight:600;background:#f6f8fa;text-align:right;padding:10px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+.reg th:nth-child(1),.reg th:nth-child(2){text-align:left}
+.reg td{padding:11px 12px;border-bottom:1px solid var(--line2);text-align:right;white-space:nowrap}
+.reg td:nth-child(1),.reg td:nth-child(2){text-align:left}
+.reg tr:last-child td{border-bottom:0}
+.reg tfoot td{font-weight:650;border-top:1px solid var(--line);background:#fafbfc}
+.reg tr.changed td{background:#f3f8fe}
+.emp-name{font-weight:600;background:none;border:0;padding:0;color:var(--ink);text-align:left}
+.emp-name:hover{color:var(--accent);text-decoration:underline}
+.emp-sub{color:var(--muted);font-size:13px}
+.net{font-weight:650}
+.desktop{display:block}.mobile{display:none}
+@media(max-width:900px){.desktop{display:none}.mobile{display:block}}
+
+/* mobile cards */
+.ecard{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-bottom:10px;box-shadow:var(--shadow)}
+.ecard.changed{border-color:#bcd5f1;background:#f7fbff}
+.ecard-top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.ecard .netbig{font-size:20px;font-weight:650;text-align:right}
+.ecard .netlbl{font-size:12px;color:var(--muted);text-align:right}
+.ecard dl{display:grid;grid-template-columns:1fr auto;gap:3px 10px;margin:10px 0 12px;font-size:14px}
+.ecard dt{color:var(--muted)}.ecard dd{margin:0;text-align:right}
+.ecard .row-actions{display:flex;gap:8px}
+.ecard .row-actions .btn{flex:1}
+
+/* review */
+.ritem{background:var(--card);border:1px solid var(--line);border-left:4px solid #e0a43a;border-radius:var(--r);padding:14px 16px;margin-bottom:12px}
+.ritem.done{border-left-color:var(--ok);opacity:.85}
+.ritem h3{margin:0 0 4px;font-size:16px}
+.ritem p{margin:4px 0;color:var(--ink2);font-size:14px}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+@media(max-width:600px){.cmp{grid-template-columns:1fr}}
+.rec{border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:14px;background:#fbfcfd}
+.rec .t{font-weight:600;margin-bottom:2px}
+.muted{color:var(--muted)}
+.empty{padding:28px;text-align:center;color:var(--muted)}
+
+/* lists inside sheets */
+.lines{width:100%}
+.line{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line2);font-size:14.5px}
+.line:last-child{border-bottom:0}
+.line .k{color:var(--ink2)}
+.line .v{text-align:right;white-space:nowrap}
+.line.total{font-weight:650;border-top:1px solid var(--line);border-bottom:0;padding-top:10px}
+.line.sub{font-size:13.5px;color:var(--muted);padding-left:14px}
+.section-title{font-size:12.5px;font-weight:650;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:18px 0 6px}
+.recrow{border:1px solid var(--line);border-radius:8px;padding:9px 11px;margin-bottom:8px;font-size:14px}
+.recrow .a{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.recrow .b{color:var(--muted);font-size:13px;margin-top:2px}
+.recrow.off{background:#fafafa;color:var(--muted)}
+.recrow.off .a b{text-decoration:line-through}
+
+/* sheets */
+.backdrop{position:fixed;inset:0;background:rgba(15,20,28,.42);display:flex;align-items:center;justify-content:center;z-index:50;padding:20px}
+.sheet{background:var(--card);border-radius:14px;width:100%;max-width:640px;max-height:calc(100vh - 40px);display:flex;flex-direction:column;box-shadow:0 20px 50px rgba(0,0,0,.22)}
+.sheet-h{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:16px 18px 10px;border-bottom:1px solid var(--line2)}
+.sheet-h h2{margin:0;font-size:18px}
+.sheet-h .s{color:var(--muted);font-size:13.5px}
+.sheet-b{padding:12px 18px 16px;overflow:auto;-webkit-overflow-scrolling:touch}
+.sheet-f{padding:12px 18px;border-top:1px solid var(--line2);display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.x{border:0;background:none;font-size:22px;line-height:1;padding:6px 8px;color:var(--muted);min-width:44px;min-height:44px}
+@media(max-width:600px){
+  .backdrop{padding:0;align-items:flex-end}
+  .sheet{max-width:none;border-radius:14px 14px 0 0;max-height:94vh}
+  .sheet-f .btn{flex:1}
+}
+
+/* form */
+.field{margin-bottom:12px}
+.field label{display:block;font-weight:600;font-size:14px;margin-bottom:4px}
+.field .hint{font-size:13px;color:var(--muted);margin-top:3px}
+.inp{display:flex;align-items:center;border:1px solid #cbd2da;border-radius:8px;background:#fff;overflow:hidden}
+.inp span{padding:0 10px;color:var(--muted);font-size:14px;border-right:1px solid var(--line2);align-self:stretch;display:flex;align-items:center;background:#fafbfc}
+.inp input{border:0;padding:10px 12px;font-size:16px;width:100%;min-width:0;text-align:right;font-variant-numeric:tabular-nums;background:transparent}
+.inp input:focus{outline:none}
+.inp:focus-within{border-color:#2451d6;box-shadow:0 0 0 3px #dbe4fd}
+.inp.err{border-color:var(--bad)}
+.err-msg{color:var(--bad);font-size:13px;margin-top:3px}
+select,textarea{width:100%;border:1px solid #cbd2da;border-radius:8px;padding:10px 12px;font-size:16px;background:#fff}
+textarea{min-height:70px;resize:vertical}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:600px){.grid2{grid-template-columns:1fr}}
+.compare{border:1px solid var(--line);border-radius:10px;padding:10px 14px;background:#fbfcfd;margin:6px 0 14px}
+.compare .line{font-size:14px}
+.compare .net-line{font-weight:650}
+.calm{font-size:13.5px;color:var(--muted)}
+
+/* toast */
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:20px;background:#1d2530;color:#fff;padding:10px 16px;border-radius:8px;font-size:14px;z-index:90;max-width:calc(100vw - 28px);box-shadow:0 8px 24px rgba(0,0,0,.25)}
+
+/* tour */
+.tour{position:fixed;left:50%;transform:translateX(-50%);bottom:16px;width:min(560px,calc(100vw - 20px));background:var(--navy);border-top:3px solid var(--amber);color:#eef2f6;border-radius:12px;padding:14px 16px;z-index:80;box-shadow:0 14px 36px rgba(0,0,0,.35)}
+.tour .step{font-size:12.5px;color:#9fb0c3}
+.tour h3{margin:2px 0 4px;font-size:16px;color:#fff}
+.tour p{margin:0;font-size:14.5px;line-height:1.45}
+.tour .tb{display:flex;gap:8px;justify-content:flex-end;margin-top:10px;flex-wrap:wrap}
+.tour .btn{background:transparent;color:#eef2f6;border-color:#3a4554}
+.tour .btn.primary{background:#fff;color:#10161f;border-color:#fff}
+.tour-target{outline:3px solid var(--amber)!important;outline-offset:3px;border-radius:8px;position:relative;z-index:1}
+.intro{margin-top:14px;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:14px}
+
+/* payslip */
+.slip{font-size:14px}
+.slip-head{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:2px solid var(--ink);padding-bottom:10px;margin-bottom:12px}
+.slip-head h3{margin:0;font-size:18px}
+.slip-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px 18px;margin-bottom:12px}
+@media(max-width:600px){.slip-grid{grid-template-columns:1fr}.slip-head>div:last-child{text-align:left!important}}
+.slip-grid div{display:flex;justify-content:space-between;gap:10px;border-bottom:1px dotted var(--line);padding:3px 0}
+.slip-net{display:flex;justify-content:space-between;align-items:baseline;background:#f3f6f9;border-radius:8px;padding:12px 14px;margin-top:12px}
+.slip-net b{font-size:22px}
+.slip-foot{margin-top:12px;font-size:12px;color:var(--muted)}
+#printArea{display:none}
+@media print{
+  body.print-slip > *:not(#printArea){display:none!important}
+  body.print-slip #printArea{display:block;padding:12mm}
+  body{background:#fff}
+  .slip-net{background:#f1f1f1;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+details.proj{background:var(--card);border:1px solid var(--line);border-radius:var(--r);margin-bottom:10px}
+details.proj summary{list-style:none;cursor:pointer;padding:12px 14px;display:flex;justify-content:space-between;gap:10px;align-items:center}
+details.proj summary::-webkit-details-marker{display:none}
+details.proj .body{padding:0 14px 12px}
+.hist{background:var(--card);border:1px solid var(--line);border-radius:var(--r)}
+.hrow{padding:10px 14px;border-bottom:1px solid var(--line2);font-size:14px}
+.hrow:last-child{border-bottom:0}
+.hrow .w{color:var(--muted);font-size:12.5px}
+.about{font-size:14px;color:var(--ink2);max-width:760px}
+.about h3{font-size:15px;margin:18px 0 6px}
+.about li{margin-bottom:4px}
+.scale{margin-top:12px;font-size:13.5px;color:var(--ink2);display:flex;gap:8px 16px;flex-wrap:wrap;align-items:baseline}
+.scale b{color:var(--ink)}
+.sites{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 12px;font-size:13.5px;font-weight:500;min-height:36px;color:var(--ink2)}
+.chip[aria-pressed=true]{background:var(--navy);border-color:var(--navy);color:#fff}
+.site-tag{display:inline-block;font-size:12px;color:var(--ink2);background:var(--line2);border-radius:4px;padding:0 6px;margin-left:4px}
+@media(max-width:600px){.chip{min-height:40px}}
+.sm{display:none}
+@media(max-width:600px){.lg{display:none}.sm{display:inline}.top .wrap{min-height:58px}.notice{font-size:12.5px}.scale{font-size:13px;gap:2px}}
+/* ---- v4: one calm page ---- */
+.sum{padding:26px 0 6px}
+.sum .mo{display:flex;align-items:center;gap:10px;flex-wrap:wrap;color:var(--ink2);font-weight:600}
+.sum .big{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;font-size:clamp(44px,7vw,64px);line-height:1;margin:8px 0 4px;letter-spacing:-.005em;font-variant-numeric:tabular-nums}
+.sum .sub{color:var(--muted);font-size:15px}
+.sum .was{margin-top:6px;font-size:14.5px;color:var(--ink2)}.sum .was b{color:var(--blue)}
+.st{display:inline-block;font-size:12.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;padding:3px 10px;border-radius:999px;background:#e9edf5;color:var(--ink2)}
+.st.sub{background:#fff3d6;color:#7a5200}.st.ok{background:#e3f4ea;color:#14743d}
+.blk{margin:22px 0}
+.blk>h2{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;font-size:24px;text-transform:uppercase;letter-spacing:.01em;margin:0 0 10px}
+.blk>h2 .n{display:inline-block;vertical-align:3px;margin-left:8px;font-family:Barlow,sans-serif;font-size:14px;font-weight:700;background:var(--red);color:#fff;border-radius:999px;padding:1px 9px}
+.blk>h2 .n.zero{background:#1f9d55}
+.card2{background:#fff;border:1px solid var(--line);border-radius:10px}
+.caught{padding:14px 16px;border-bottom:1px solid var(--line2)}
+.caught:last-child{border-bottom:0}
+.caught h3{margin:0;font-size:16.5px}
+.caught .d{margin:3px 0 10px;color:var(--ink2);font-size:14.5px}
+.caught .acts{display:flex;gap:8px;flex-wrap:wrap}
+.caught .why{margin-top:10px;font-size:13px;color:var(--muted);border-left:3px solid var(--gold);padding-left:10px}
+.caught .why a{color:var(--muted)}
+.okline{display:flex;gap:10px;align-items:center;padding:14px 16px;color:#14743d;font-weight:600}
+.finish{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.finish .btn.primary{background:var(--red);border-color:var(--red);min-height:50px;padding:0 26px;font-size:16.5px}
+.finish .btn.primary:hover{background:#d01010}
+.links{display:flex;gap:18px;flex-wrap:wrap;margin-top:14px}
+.links button{background:none;border:0;padding:6px 0;color:var(--ink2);text-decoration:underline;font-weight:500;min-height:40px}
+.whylist li{margin-bottom:12px}
+@media(max-width:600px){.blk>h2{font-size:22px}.sum{padding-top:18px}.sum .big{font-size:44px}.top .btn{min-height:40px}}
+.whylist .fit{display:block;font-size:13.5px;color:var(--ink2);margin-top:2px}
+/* ---- v3 layout ---- */
+.top{border-bottom:1px solid #1a2a45}
+.word{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:800;font-size:22px;letter-spacing:.02em;line-height:1}
+.word i{font-style:normal;color:var(--blue);background:#fff;padding:0 4px;margin-right:6px;border-radius:2px}
+.hero{background:var(--navy);color:#fff;position:relative;overflow:hidden;padding:26px 0 26px}
+.hero:before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.04) 1px,transparent 1px);background-size:44px 44px;pointer-events:none}
+.hero:after{content:"";position:absolute;right:-120px;top:-140px;width:420px;height:420px;border-radius:50%;background:radial-gradient(closest-side,rgba(20,60,255,.35),transparent);pointer-events:none}
+.hero .wrap{position:relative}
+.tag{display:inline-flex;align-items:center;gap:8px;border:1px solid #24375a;border-radius:999px;padding:4px 12px;font-size:12.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#d0d5ef}
+.tag:before{content:"";width:7px;height:7px;border-radius:50%;background:var(--red)}
+.tag.ok:before{background:#29c26a}.tag.sub:before{background:var(--gold)}
+.hero h1{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:800;font-size:clamp(40px,6vw,64px);line-height:.95;letter-spacing:.01em;margin:14px 0 6px;text-transform:uppercase}
+.hero .line2{color:var(--gold);font-weight:600;font-size:16px;margin-bottom:18px}
+.stats{display:grid;grid-template-columns:1.5fr 1fr 1fr 1fr;border:1px solid #1e3050;border-radius:10px;background:rgba(8,24,52,.75);overflow:hidden}
+.stat{padding:14px 16px;border-left:1px solid #1e3050;text-align:left;background:none;color:#fff;border-top:0;border-right:0;border-bottom:0;font:inherit}
+.stat:first-child{border-left:0}
+.stat .v{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;font-size:30px;line-height:1.05;font-variant-numeric:tabular-nums}
+.stat.big .v{font-size:38px}
+.stat .l{font-size:12.5px;letter-spacing:.06em;text-transform:uppercase;color:#8a90b0;margin-top:2px}
+.stat .was{font-size:13px;color:#d0d5ef;margin-top:3px}.stat .was b{color:var(--gold)}
+.stat.alert .v{color:#ff6b6b}.stat.alert.clear .v{color:#5fe08f}
+button.stat{cursor:pointer}button.stat:hover{background:rgba(255,255,255,.04)}
+@media(max-width:700px){.stats{grid-template-columns:repeat(3,1fr)}.stat.big{grid-column:1/-1;border-bottom:1px solid #1e3050}.stat:nth-child(2){border-left:0}.stat{padding:12px 14px}.stat .v{font-size:26px}.stat.big .v{font-size:34px}.stat .l{font-size:11.5px}.hero{padding:18px 0 20px}.hero h1{font-size:38px;margin-top:12px}.hero .line2{font-size:15px;margin-bottom:14px}.step-h{padding:14px}.step-h h2{font-size:20px}.step-b{padding:12px 14px 16px}.top .brand small{font-size:12px}}
+.change{margin-top:12px;border:1px solid rgba(232,197,106,.45);border-radius:10px;padding:10px 14px;font-size:14px;color:#f0f2ff;background:rgba(232,197,106,.08)}
+.change b{color:var(--gold)}
+.step{background:var(--card);border:1px solid var(--line);border-radius:12px;margin:18px 0;overflow:hidden}
+.step-h{display:flex;align-items:center;gap:14px;padding:16px 18px;border-bottom:1px solid var(--line2)}
+.sn{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:800;font-size:15px;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--navy);color:#fff;flex:none}
+.sn.done{background:#1f9d55}
+.step-h h2{margin:0;font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;font-size:23px;letter-spacing:.01em;text-transform:uppercase;line-height:1.1}
+.step-h p{margin:2px 0 0;color:var(--muted);font-size:14px}
+.step-b{padding:14px 18px 18px}
+.issue{display:flex;gap:14px;justify-content:space-between;align-items:center;flex-wrap:wrap;border:1px solid var(--line);border-left:4px solid var(--red);border-radius:8px;padding:12px 14px;margin-bottom:10px}
+.issue.pend{border-left-color:var(--gold)}
+.issue h3{margin:0;font-size:16px}.issue p{margin:2px 0 0;color:var(--ink2);font-size:14px}
+.issue .acts{display:flex;gap:8px;flex-wrap:wrap}
+.done-line{display:flex;gap:10px;align-items:center;color:#14743d;font-weight:600}
+.done-line svg{flex:none}
+.sites{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}
+.chip{display:inline-flex;align-items:center;gap:6px}
+.chip svg{flex:none}
+.people{border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.prow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;padding:11px 14px;border-bottom:1px solid var(--line2)}
+.prow:last-child{border-bottom:0}
+.prow.changed{background:#f2f5ff}
+.prow .who b{font-size:15.5px}
+.prow .who .emp-sub{margin-top:1px}
+.prow .pay{text-align:right;font-variant-numeric:tabular-nums}
+.prow .pay b{font-family:"Barlow Condensed",Barlow,sans-serif;font-size:21px;font-weight:700}
+.prow .pay .emp-sub{font-size:12.5px}
+.prow .flag{color:#b42318;font-size:12.5px;font-weight:600}
+.ptotal{display:flex;justify-content:space-between;padding:11px 14px;background:#f6f8fb;font-weight:700;border-top:1px solid var(--line)}
+@media(max-width:600px){.prow{grid-template-columns:minmax(0,1fr) auto;gap:4px 10px}.prow .ed{grid-row:2;grid-column:1/-1}.prow .ed .btn{width:100%}}
+.go{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.go .btn.primary{background:var(--red);border-color:var(--red);min-height:48px;padding:0 22px;font-size:16px}
+.go .btn.primary:hover{background:#d01010}
+.more{margin-top:14px;border-top:1px solid var(--line2)}
+.more details{border-bottom:1px solid var(--line2)}
+.more summary{cursor:pointer;padding:12px 0;font-weight:600;list-style:none;display:flex;justify-content:space-between}
+.more summary::-webkit-details-marker{display:none}
+.more summary:after{content:"+";color:var(--muted);font-weight:400}
+.more details[open] summary:after{content:"−"}
+.more .in{padding:0 0 12px}
+.foot{color:var(--muted);font-size:13px;padding:6px 0 40px}
+.foot a{color:var(--ink2)}
+.btn.primary{background:var(--blue);border-color:var(--blue)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* ===== v5: standard payroll-product layout ===== */
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,Arial,sans-serif;font-size:14px;background:#f5f6f8;--blue:#2451d6;--accent:#2451d6}
+.btn{border-radius:6px;font-weight:500;min-height:36px;font-size:14px}
+.btn.primary{background:#2451d6;border-color:#2451d6}.btn.primary:hover{background:#1c41b3}
+.shell{display:flex;min-height:100vh}
+.side{width:220px;flex:none;background:#06101F;color:#c9d2e3;display:flex;flex-direction:column;position:sticky;top:0;height:100vh}
+.logo{display:flex;align-items:center;gap:8px;padding:18px 18px 14px;font-weight:600;color:#fff;font-size:16px}
+.lg-box{background:#fff;color:#1438d6;font-weight:800;font-size:12px;padding:2px 5px;border-radius:3px;letter-spacing:.03em}
+.side nav{display:flex;flex-direction:column;padding:6px 10px}
+.nv{padding:9px 12px;border-radius:6px;color:#aeb9cc;font-size:14px;cursor:default}
+.nv.on{background:#1b2a47;color:#fff;font-weight:600}
+.side-foot{margin-top:auto;padding:14px 18px 18px;display:flex;flex-direction:column;gap:6px;border-top:1px solid #16233b;font-size:12.5px}
+.side-foot button{background:none;border:0;color:#c9d2e3;text-align:left;padding:4px 0;font-size:13px}
+.side-foot button:hover{color:#fff;text-decoration:underline}
+.side-foot span{color:#7c879b;margin-top:6px}
+.mainc{flex:1;min-width:0}
+.tb{height:52px;background:#fff;border-bottom:1px solid #e3e6eb;display:flex;align-items:center;gap:14px;padding:0 24px;justify-content:flex-end}
+.tb-brand{display:none;font-weight:600;margin-right:auto;align-items:center;gap:6px}
+.tb-brand .lg-box{background:#06101F;color:#fff}
+.org{font-size:13.5px;color:#334155}
+.av{width:30px;height:30px;border-radius:50%;background:#e8edfb;color:#2451d6;font-weight:700;font-size:12px;display:grid;place-items:center}
+#app{padding:20px 28px 60px;max-width:1240px}
+.crumb{font-size:13px;color:#64748b;margin-bottom:6px}
+.ph{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.ph h1{font-size:21px;margin:0;font-weight:600;display:flex;align-items:center;gap:10px}
+.bdg{font-size:11px;font-weight:700;letter-spacing:.04em;padding:3px 8px;border-radius:4px;text-transform:uppercase}
+.bdg.draft{background:#eef0f4;color:#475569}.bdg.pend{background:#fff4d6;color:#8a5a00}.bdg.ok{background:#e1f5e9;color:#16753f}
+.bdg.ex{background:#fff1e0;color:#a3500b}.bdg.ed{background:#e8edfb;color:#2451d6}
+.ph-act{display:flex;gap:8px;flex-wrap:wrap}
+.pt{display:flex;gap:10px;align-items:flex-start;background:#fff8e6;border:1px solid #f3dfa6;border-radius:6px;padding:10px 14px;margin-bottom:14px;font-size:13.5px;color:#5b4300}
+.pt b{display:block;font-size:11.5px;letter-spacing:.05em;color:#8a5a00;margin-bottom:1px}
+.pt a,.pt button.lk{color:#2451d6;background:none;border:0;padding:0;text-decoration:underline;font:inherit;cursor:pointer}
+.info{background:#eef3ff;border:1px solid #cfdcff;border-radius:6px;padding:10px 14px;margin-bottom:14px;font-size:13.5px;color:#1e3a8a}
+.done{background:#ebf8f0;border:1px solid #c4e8d2;border-radius:6px;padding:10px 14px;margin-bottom:14px;font-size:13.5px;color:#14622f}
+.sumc{display:grid;grid-template-columns:1.6fr .8fr 1.2fr;background:#fff;border:1px solid #e3e6eb;border-radius:8px;margin-bottom:18px}
+.sumc>div{padding:16px 18px}
+.sumc>div+div{border-left:1px solid #eceff3}
+.per{font-size:12.5px;color:#64748b;margin-bottom:10px}
+.two{display:flex;gap:34px;flex-wrap:wrap}
+.amt{font-size:22px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.cap{font-size:11px;letter-spacing:.06em;color:#64748b;text-transform:uppercase;margin-top:2px}
+.payday{text-align:center}.payday .d{font-size:26px;font-weight:600;line-height:1.1}
+.kv{display:grid;grid-template-columns:1fr auto;gap:6px 16px;font-size:13.5px}.kv span:nth-child(odd){color:#475569}.kv span:nth-child(even){text-align:right;font-variant-numeric:tabular-nums}
+.was2{font-size:12.5px;color:#2451d6;margin-top:3px}
+.tabs2{display:flex;gap:2px;border-bottom:1px solid #e3e6eb;margin-bottom:0;overflow-x:auto;scrollbar-width:none}
+.tabs2 button{background:none;border:0;border-bottom:2px solid transparent;padding:10px 14px;font-weight:500;color:#64748b;white-space:nowrap;font-size:14px}
+.tabs2 button[aria-selected=true]{color:#0f172a;border-bottom-color:#2451d6;font-weight:600}
+.tabs2 .c{display:inline-block;min-width:18px;padding:0 5px;margin-left:5px;border-radius:9px;background:#fde7d2;color:#a3500b;font-size:11.5px;font-weight:700;text-align:center}
+.tabs2 .c.z{background:#e5e7eb;color:#64748b}
+.tbl{width:100%;border-collapse:collapse;background:#fff;border:1px solid #e3e6eb;border-top:0}
+.tbl th{font-size:11.5px;letter-spacing:.05em;text-transform:uppercase;color:#64748b;font-weight:600;text-align:left;padding:10px 14px;border-bottom:1px solid #e3e6eb;background:#fafbfc;white-space:nowrap}
+.tbl td{padding:11px 14px;border-bottom:1px solid #f0f2f5;white-space:nowrap;vertical-align:middle}
+.tbl .r{text-align:right;font-variant-numeric:tabular-nums}
+.tbl tr:hover td{background:#fafbff}
+.tbl tfoot td{font-weight:600;background:#fafbfc;border-top:1px solid #e3e6eb}
+.nm{background:none;border:0;padding:0;color:#2451d6;font-weight:600;font-size:14px;cursor:pointer}
+.sub2{font-size:12.5px;color:#64748b}
+.lnk{background:none;border:1px solid #d6dbe3;border-radius:5px;padding:4px 10px;font-size:13px;color:#1e293b;min-height:32px}
+.lnk:hover{border-color:#2451d6;color:#2451d6}
+.toolbar{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 14px;background:#fff;border:1px solid #e3e6eb;border-top:0;border-bottom:0;font-size:13px;color:#475569}
+.exrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;padding:14px;background:#fff;border:1px solid #e3e6eb;border-top:0}
+.sev{width:8px;height:8px;border-radius:50%;background:#e8770e;margin-top:2px}
+.exrow h4{margin:0;font-size:14px;font-weight:600}
+.exrow .dd{color:#475569;font-size:13px;margin-top:2px;white-space:normal}
+.exrow .aa{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.exrow.res{background:#fcfcfd}.exrow.res .sev{background:#22a55b}.exrow.res h4{color:#475569;font-weight:500}
+.empty2{background:#fff;border:1px solid #e3e6eb;border-top:0;padding:28px;text-align:center;color:#64748b}
+.mcards{display:none}
+.mc{background:#fff;border:1px solid #e3e6eb;border-top:0;padding:12px 14px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px}
+.mc .np{font-weight:600;font-size:16px;text-align:right;font-variant-numeric:tabular-nums}
+.mc .row2{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:4px}
+.foot2{margin-top:22px;font-size:12px;color:#94a3b8}
+/* drawer instead of centered dialog on wide screens */
+@media(min-width:601px){.backdrop{justify-content:flex-end;align-items:stretch;padding:0}.sheet{max-width:480px;max-height:none;height:100vh;border-radius:0}}
+@media(max-width:900px){.side{display:none}.tb{justify-content:space-between;padding:0 14px}.tb-brand{display:flex}.org{display:none}#app{padding:14px 14px 50px}.sumc{grid-template-columns:1fr 1fr}.sumc>div:first-child{grid-column:1/-1}.sumc>div:nth-child(2){border-left:0;border-top:1px solid #eceff3}.sumc>div:nth-child(3){border-top:1px solid #eceff3}}
+@media(max-width:700px){.dt{display:none}.mcards{display:block}.two{gap:20px}.amt{font-size:19px}.exrow{grid-template-columns:auto minmax(0,1fr)}.exrow .aa{grid-column:1/-1;justify-content:flex-start}.ph-act{width:100%}.ph-act .btn{flex:1}.tabs2 button{padding:10px 10px}}
+.mob-reset{display:none}
+.tscroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+@media(max-width:700px){.tact td,.tact th{white-space:normal}.tact td:first-child{min-width:70px}.tbl td,.tbl th{padding:9px 10px}}
+@media(max-width:700px){.sumc{grid-template-columns:1fr}.sumc>div+div{border-left:0;border-top:1px solid #eceff3}.sumc>div:nth-child(2){border-top:1px solid #eceff3}.payday{text-align:left;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}.payday .d{font-size:20px}.tabs2 button{font-size:14.5px}}
+@media(max-width:900px){.mob-reset{display:inline-flex}}
+
+
+/* ===== v7 additions ===== */
+.stp{display:flex;list-style:none;margin:-4px 0 14px;padding:0;gap:0;font-size:13px;color:#64748b;flex-wrap:wrap}
+.stp li{display:flex;align-items:center;gap:7px;padding-right:22px;position:relative}
+.stp li:not(:last-child):after{content:"";position:absolute;right:6px;top:50%;width:10px;height:1px;background:#cbd5e1}
+.stp li span{width:22px;height:22px;border-radius:50%;border:1.5px solid #cbd5e1;display:grid;place-items:center;font-size:11.5px;font-weight:700;background:#fff}
+.stp li.done{color:#16753f}.stp li.done span{background:#16753f;border-color:#16753f;color:#fff}
+.stp li.cur{color:#0f172a;font-weight:600}.stp li.cur span{border-color:#2451d6;color:#2451d6}
+.pay{background:#fff;border:1px solid #c4e8d2;border-left:4px solid #22a55b;border-radius:8px;margin-bottom:14px}
+.pay.paid{border-left-color:#2451d6;border-color:#cfdcff}
+.pay-h{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid #eef1f4}
+.pay-h b{display:block;font-size:15px}.pay-h span{font-size:13px;color:#475569}
+.pay-g{display:grid;grid-template-columns:repeat(3,1fr)}
+.pay-g>div{padding:11px 16px}.pay-g>div+div{border-left:1px solid #eef1f4}
+.pay-g span{display:block;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#64748b}
+.pay-g b{display:block;font-size:15px;font-variant-numeric:tabular-nums;margin:2px 0}
+.pay-g em{font-style:normal;font-size:12.5px;color:#64748b}
+.src{font-size:12.5px;font-weight:600;white-space:nowrap}.src.v{color:#16753f}.src.u{color:#a3500b}
+.jh{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:18px 0 0;padding:10px 14px;background:#fff;border:1px solid #e3e6eb;border-bottom:0;border-radius:8px 8px 0 0}
+@media(max-width:700px){.tcost th:nth-child(2),.tcost td:nth-child(2),.tcost th:nth-child(3),.tcost td:nth-child(3),.tcost th:nth-child(4),.tcost td:nth-child(4),.tjr th:nth-child(2),.tjr td:nth-child(2){display:none}.tjr td,.tcost td{white-space:normal}.pay-g{grid-template-columns:1fr}.pay-g>div+div{border-left:0;border-top:1px solid #eef1f4}.stp{font-size:12px}.stp li{padding-right:16px}.tts th:nth-child(6),.tts td:nth-child(6),.tts th:nth-child(1),.tts td:nth-child(1){display:none}}
+
+/* ===== v8 best-of ===== */
+.tb-tour{display:inline-flex;gap:6px;flex-wrap:nowrap}
+@media(max-width:600px){.tb{gap:8px;padding:0 10px}.tb-tour .btn{min-height:34px;padding:0 9px;font-size:13px}.tb-brand{font-size:14px}.roles button{padding:4px 8px;min-height:30px}}
+.phases{list-style:none;margin:0 0 14px;padding:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.phases li{background:#fff;border:1px solid #e3e6eb;border-radius:8px;padding:9px 10px;display:flex;gap:8px;align-items:flex-start;min-width:0}
+.phases .pn{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:11.5px;font-weight:700;border:1.5px solid #cbd5e1;color:#64748b;background:#fff}
+.phases b{display:block;font-size:12.5px;line-height:1.25}.phases span{display:block;font-size:11.5px;color:#64748b}.phases em{display:block;font-style:normal;font-size:11.5px;margin-top:2px;color:#475569}
+.phases li.done{border-color:#c4e8d2}.phases li.done .pn{background:#16753f;border-color:#16753f;color:#fff}.phases li.done em{color:#16753f}
+.phases li.open{border-color:#f3c98b;background:#fffaf0}.phases li.open .pn{border-color:#e8770e;color:#a3500b}.phases li.open em{color:#a3500b;font-weight:600}
+.phases li.wait{opacity:.7}
+@media(max-width:1100px){.phases{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:600px){.phases{grid-template-columns:1fr 1fr}.phases li{padding:8px}}
+.roles{display:inline-flex;border:1px solid #d6dbe3;border-radius:999px;padding:2px;background:#f5f6f8}
+.roles button{border:0;background:none;border-radius:999px;padding:5px 11px;font-size:12.5px;font-weight:600;color:#475569;min-height:30px}
+.roles button[aria-pressed=true]{background:#06101F;color:#fff}
+.vc{font-size:12.5px;color:#64748b;white-space:nowrap}.vc.up{color:#16753f}.vc.down{color:#a3500b}.vc.big{color:#fff;background:#d9480f;border-radius:4px;padding:1px 6px;font-weight:700}
+.neg{color:#d9480f;font-weight:600}
+.sv{display:inline-block;font-size:10.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;border-radius:3px;padding:1px 6px;margin-right:6px;vertical-align:1px}
+.sv.crit{background:#fde4e4;color:#b42318}.sv.warn{background:#fff1d6;color:#8a5a00}
+.exrow h4{display:inline}.sev.w{background:#e8b10e}
+.exg+.exg{margin-top:14px}
+.seg{display:inline-flex;border:1px solid #d6dbe3;border-radius:8px;overflow:hidden}
+.seg button{border:0;background:#fff;padding:7px 14px;font-size:14px;min-height:38px;border-left:1px solid #e3e6eb}.seg button:first-child{border-left:0}
+.seg button[aria-pressed=true]{background:#2451d6;color:#fff}
+.sif td,.sif th{font-size:12.5px;padding:9px 10px}
+@media(max-width:700px){.sif td,.sif th{white-space:normal;padding:8px 6px}.sif th:nth-child(2),.sif td:nth-child(2),.sif th:nth-child(4),.sif td:nth-child(4){display:none}.roles button{padding:5px 9px}}
+/* ===== tour ===== */
+#tcatch{position:fixed;inset:0;z-index:180;background:transparent}
+#spot{position:fixed;z-index:181;border-radius:10px;box-shadow:0 0 0 9999px rgba(6,16,31,.62),0 0 0 3px #E8C56A;pointer-events:none;transition:all .25s ease}
+#tcard{position:fixed;z-index:182;background:#fff;border-radius:12px;box-shadow:0 18px 50px rgba(0,0,0,.35);padding:16px 18px 14px;color:#0f172a}
+#tcard.float{}
+#tcard.center{left:50%;top:50%;transform:translate(-50%,-50%);width:min(460px,calc(100vw - 32px))}
+#tcard.dock{left:10px;right:10px;bottom:10px;max-height:50vh;overflow:auto}
+#tcard .tk{display:flex;justify-content:space-between;font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#2451d6}
+#tcard .tbar{height:3px;background:#e8edf7;border-radius:2px;margin:8px 0 10px;overflow:hidden}#tcard .tbar i{display:block;height:100%;background:#2451d6;transition:width .3s}
+#tcard h3{margin:0 0 6px;font-size:17px;line-height:1.3}
+#tcard p{margin:0 0 10px;font-size:14px;line-height:1.5;color:#334155}
+#tcard .tw{background:#fbf6e7;border-left:3px solid #E8C56A;border-radius:4px;padding:8px 10px;font-size:13.5px;line-height:1.5;color:#3f3a2a}
+#tcard .tw .tby{display:block;margin-top:8px;font-weight:600;color:#0f172a}
+#tcard .tw b{display:block;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#8a6a10;margin-bottom:2px}
+#tcard .tbtn{display:flex;gap:8px;align-items:center;margin-top:12px;flex-wrap:wrap}
+@media(max-width:520px){#tcard .tbtn .tclose{display:none}}
+body.touring .backdrop{z-index:170}
+.tb-tour{margin-right:auto}
+@media(min-width:901px){.tb-tour{margin-right:0}}
+/* ===== intro additions ===== */
+.prep{margin-top:14px;font-size:14px;color:#9aa4c4;letter-spacing:.02em}
+.honest .by{display:block;margin-top:8px;color:#9aa4c4;font-size:13.5px}
+.pcards.three{grid-template-columns:repeat(3,1fr)}
+.uaeline{margin-top:14px;font-size:14.5px;color:#d0d5ef;border-left:3px solid #E8C56A;padding:6px 12px;max-width:900px;line-height:1.5}
+.uaeline b{color:#FFCE62}.uaeline a{color:#9fb0d8}
+.road{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:16px;position:relative}
+.rs{background:#0d2040;border:1px solid #24375a;border-radius:12px;padding:14px 14px 16px}
+.rs .rn{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#143CFF;color:#fff;font-weight:700;font-size:14px;margin-bottom:8px}
+.rs b{display:block;color:#fff;font-size:15.5px;margin-bottom:4px}.rs p{margin:0;font-size:14px;line-height:1.5;color:#c7cde6}
+.plan .me{border-color:rgba(232,197,106,.5)}.plan .me h4{color:#FFCE62}
+.plan h4{color:#fff}
+@media(max-width:900px){.pcards.three{grid-template-columns:1fr}.road{grid-template-columns:1fr 1fr}}
+@media(max-width:520px){.road{grid-template-columns:1fr}}
+.tiers{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:18px}
+.tier{background:#0d2040;border:1px solid #24375a;border-radius:12px;padding:16px;display:flex;flex-direction:column}
+.tier.hi{border-color:#E8C56A;background:linear-gradient(180deg,rgba(232,197,106,.10),#0d2040 60%)}
+.tz{font-size:11.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#E8C56A}
+.tn{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;font-size:21px;color:#fff;margin:4px 0 8px}
+.tier p{margin:0 0 10px;font-size:14.5px;line-height:1.5;color:#d0d5ef;flex:1}
+.tt{font-size:12.5px;color:#9fb0d8;border-top:1px solid #24375a;padding-top:8px;margin-bottom:6px}
+.tier a{color:#7c86a6;font-size:12px}
+.verdict{margin-top:14px;border-left:3px solid #E8C56A;padding:8px 14px;font-size:15px;line-height:1.55;color:#e9e3cc;max-width:900px;background:rgba(232,197,106,.06);border-radius:0 8px 8px 0}
+.verdict b{color:#FFCE62}
+@media(max-width:900px){.tiers{grid-template-columns:1fr}}
+/* ===== intro ===== */
+#intro{position:fixed;inset:0;z-index:300;background:#06101F;color:#f0f2ff;display:flex;flex-direction:column;font-family:Barlow,-apple-system,"Segoe UI",sans-serif}
+#intro:before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.045) 1px,transparent 1px);background-size:48px 48px;pointer-events:none}
+#intro:after{content:"";position:absolute;right:-180px;top:-200px;width:620px;height:620px;border-radius:50%;background:radial-gradient(closest-side,rgba(20,60,255,.38),transparent);pointer-events:none}
+#intro[hidden]{display:none}
+.ih{position:relative;z-index:1;display:flex;justify-content:space-between;align-items:center;padding:16px clamp(16px,4vw,44px)}
+.ih .lgx{display:flex;align-items:center;gap:10px;font-weight:600;letter-spacing:.02em}
+.ih .lgx .lg-box{font-size:13px}
+.ih button{background:none;border:0;color:#8a90b0;font:inherit;font-size:14px;text-decoration:underline;cursor:pointer;min-height:40px}
+.ib{position:relative;z-index:1;flex:1;overflow:auto;padding:4px clamp(16px,4vw,44px) 20px}
+.isl{max-width:1060px;margin:0 auto;display:none;animation:fin .35s ease}
+.isl.on{display:block}
+@keyframes fin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.demo-tag{display:inline-flex;align-items:center;gap:8px;border:1px solid rgba(232,197,106,.5);color:#FFCE62;background:rgba(232,197,106,.08);border-radius:999px;padding:5px 14px;font-size:12.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.demo-tag:before{content:"";width:7px;height:7px;border-radius:50%;background:#F01818}
+.ititle{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:800;text-transform:uppercase;line-height:.95;letter-spacing:.01em;font-size:clamp(40px,7.2vw,88px);margin:18px 0 14px}
+.ititle em{font-style:normal;background:linear-gradient(135deg,#7ab0ff 0%,#fff 45%,#ff8888 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.ilead{font-size:clamp(16px,1.8vw,19px);line-height:1.55;color:#d0d5ef;max-width:720px;font-weight:400}
+.ilead b{color:#fff;font-weight:600}
+.ikick{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#E8C56A;font-size:14px}
+.ih2{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:800;text-transform:uppercase;font-size:clamp(30px,4.4vw,52px);line-height:1;margin:8px 0 12px}
+.istats{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid #1e3050;border-radius:12px;background:rgba(8,24,52,.7);margin:26px 0 8px;max-width:820px}
+.istats div{padding:14px 18px;border-left:1px solid #1e3050}.istats div:first-child{border-left:0}
+.istats b{display:block;font-family:"Barlow Condensed",Barlow,sans-serif;font-size:34px;font-weight:700;color:#fff;line-height:1}
+.istats span{font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:#8a90b0}
+.isrc{font-size:12.5px;color:#7c86a6}
+.isrc a{color:#9fb0d8}
+.honest{margin-top:22px;max-width:760px;border:1px solid #24375a;border-radius:12px;padding:14px 16px;background:rgba(255,255,255,.03);font-size:14.5px;line-height:1.55;color:#c7cde6}
+.honest b{color:#FFCE62}
+/* flow */
+.flow{display:flex;align-items:stretch;gap:0;margin:22px 0 10px}
+.fnode{flex:1;min-width:0;background:#0d2040;border:1px solid #24375a;border-radius:12px;padding:14px 12px;text-align:center;position:relative}
+.fnode .ic{width:38px;height:38px;margin:0 auto 6px;border-radius:10px;background:#143CFF;display:grid;place-items:center}
+.fnode b{display:block;font-family:"Barlow Condensed",Barlow,sans-serif;font-size:19px;font-weight:700;letter-spacing:.02em}
+.fnode span{font-size:12.5px;color:#9aa4c4}
+.wire{flex:0 0 34px;position:relative;align-self:center;height:2px;background:#2a3cc7}
+.wire:after{content:"";position:absolute;top:-3px;left:0;width:8px;height:8px;border-radius:50%;background:#FFCE62;box-shadow:0 0 10px #FFCE62;animation:run 1.6s linear infinite}
+@keyframes run{from{left:0}to{left:calc(100% - 8px)}}
+.pins{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:14px}
+.pin{border:1px solid rgba(240,24,24,.45);background:rgba(240,24,24,.08);border-radius:10px;padding:10px 12px;font-size:14px;line-height:1.45;color:#f3d4d4}
+.pin b{display:block;color:#fff;font-size:14.5px;margin-bottom:2px}
+.cost{margin-top:16px;font-size:15px;color:#d0d5ef;max-width:820px;line-height:1.55}
+/* practice cards */
+.pcards{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:18px}
+.pc{background:#0d2040;border:1px solid #24375a;border-radius:12px;padding:16px}
+.pc .co{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;font-size:21px;color:#fff;letter-spacing:.01em}
+.pc .wh{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#8a90b0;margin-bottom:8px}
+.pc p{margin:0 0 8px;font-size:14.5px;line-height:1.5;color:#d0d5ef}
+.pc .res{font-size:13.5px;color:#FFCE62}
+.pc .res i{font-style:normal;color:#8a90b0;font-size:12px}
+.pc a{color:#9fb0d8;font-size:12.5px}
+/* essentials */
+.ess{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:16px}
+.es{background:#0d2040;border:1px solid #24375a;border-radius:12px;padding:16px;position:relative}
+.es .no{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:800;font-size:15px;color:#06101F;background:#E8C56A;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;margin-bottom:8px}
+.es b{display:block;font-size:16px;color:#fff;margin-bottom:4px}
+.es p{margin:0;font-size:14px;line-height:1.5;color:#c7cde6}
+.es .inapp{display:inline-block;margin-top:8px;font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#7ab0ff}
+.uae{margin-top:14px;border:1px solid rgba(232,197,106,.45);border-radius:12px;padding:14px 16px;background:rgba(232,197,106,.06);display:grid;grid-template-columns:auto 1fr;gap:6px 16px;font-size:14.5px;color:#e9e3cc;max-width:900px}
+.uae b{color:#FFCE62}
+/* plan */
+.plan{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:18px}
+.plan>div{background:#0d2040;border:1px solid #24375a;border-radius:12px;padding:16px}
+.plan h4{margin:0 0 8px;font-family:"Barlow Condensed",Barlow,sans-serif;font-size:20px;text-transform:uppercase;letter-spacing:.02em}
+.plan ul{margin:0;padding-left:18px;color:#d0d5ef;font-size:14.5px;line-height:1.6}
+.plan .yes h4{color:#5fe08f}.plan .no h4{color:#ff8a8a}
+.steps3{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.steps3 span{border:1px solid #24375a;border-radius:999px;padding:6px 14px;font-size:14px;color:#d0d5ef;background:rgba(255,255,255,.03)}
+.steps3 b{color:#E8C56A;margin-right:6px}
+/* footer nav */
+.if{position:relative;z-index:1;display:flex;align-items:center;gap:12px;padding:14px clamp(16px,4vw,44px);border-top:1px solid #16233b;background:rgba(6,16,31,.9)}
+.dots{display:flex;gap:6px;margin-right:auto}
+.dots button{width:30px;height:6px;border-radius:3px;border:0;background:#24375a;padding:0;cursor:pointer}
+.dots button[aria-current=true]{background:#E8C56A}
+.ibtn{font:inherit;font-weight:600;font-size:15px;border-radius:8px;min-height:46px;padding:0 20px;cursor:pointer;border:1px solid #2c3f63;background:transparent;color:#f0f2ff}
+.ibtn.red{background:#F01818;border-color:#F01818;color:#fff}
+.ibtn.red:hover{background:#d01010}
+.cta{display:flex;gap:10px;flex-wrap:wrap;margin-top:24px}
+@media(max-width:800px){.istats{grid-template-columns:1fr 1fr}.istats div:nth-child(3){border-left:0}.istats div:nth-child(n+3){border-top:1px solid #1e3050}.flow{flex-direction:column}.wire{flex:0 0 22px;width:2px;height:22px;align-self:center}.wire:after{left:-3px;animation:rund 1.6s linear infinite}.pins{grid-template-columns:1fr 1fr}.pcards,.plan{grid-template-columns:1fr}.ess{grid-template-columns:1fr 1fr}.fnode{display:flex;align-items:center;gap:12px;text-align:left;padding:10px 12px}.fnode .ic{margin:0}}
+@keyframes rund{from{top:0}to{top:calc(100% - 8px)}}
+@media(max-width:520px){.ess,.pins{grid-template-columns:1fr}.uae{grid-template-columns:1fr}.dots button{width:18px}.ibtn{padding:0 14px}.if .skip-lbl{display:none}}
+@media (prefers-reduced-motion:reduce){.wire:after,.isl{animation:none}#spot{transition:none}}
+</style>
+</head>
+<body>
+
+<div class="shell">
+<aside class="side" aria-label="Main menu">
+  <div class="logo"><span class="lg-box">EHV</span><span>Payroll</span></div>
+  <nav>
+    <a class="nv">Dashboard</a><a class="nv">Employees</a><a class="nv">Timesheets</a><a class="nv on">Pay Runs</a><a class="nv">Approvals</a><a class="nv">Reports</a><a class="nv">Settings</a>
+  </nav>
+  <div class="side-foot"><button data-action="intro-open" data-i="0" id="btn-intro">Introduction</button><button data-action="tour-start" id="btn-tour">Guided tour</button><button data-action="why" id="btn-why">Sources</button><button data-action="reset">Reset demo</button><span>Concept by Yaseen Shafi · sample data</span></div>
+</aside>
+<div class="mainc">
+  <header class="tb"><span class="tb-brand"><span class="lg-box">EHV</span> Payroll</span><span class="org">Extra High Voltage EMC <span class="muted">(concept)</span></span><span class="tb-tour"><button class="btn small" data-action="intro-open" data-i="0">Intro</button><button class="btn small" data-action="tour-start"><span class="lg">Guided tour</span><span class="sm">Tour</span></button></span><span class="roles" role="group" aria-label="Acting as"><button data-action="role" data-role="hr" id="role-hr">HR</button><button data-action="role" data-role="fin" id="role-fin"><span class="lg">Finance</span><span class="sm">Fin</span></button></span></header>
+  <main id="app"></main>
+</div>
+</div>
+<div id="printArea"></div>
+<div id="intro" role="dialog" aria-modal="true" aria-label="Introduction">
+ <div class="ih"><span class="lgx"><span class="lg-box">EHV</span> Payroll · concept</span><button data-action="intro-close">Skip to the demo</button></div>
+ <div class="ib">
+  <section class="isl on" data-s="0">
+   <span class="demo-tag">Just a demo · an idea, not a product</span>
+   <div class="prep">Prepared for Extra High Voltage EMC · 7 December 2026</div>
+   <h1 class="ititle">Every hour.<br>Every site.<br><em>Every dirham.</em></h1>
+   <p class="ilead">A short demo of how EHV's monthly payroll could run on software, with <b>site overtime checked, approved and paid correctly the first time</b>.</p>
+   <div class="istats"><div><b>320+</b><span>People</span></div><div><b>7</b><span>Emirates</span></div><div><b>300+</b><span>Projects</span></div><div><b>1M+</b><span>Manhours, zero LTI</span></div></div>
+   <div class="isrc">EHV figures from <a href="https://ehvemc.com" target="_blank" rel="noopener">ehvemc.com</a></div>
+   <div class="honest"><b>Please note:</b> this demo uses sample data only. The people, hours and amounts are made up, and it isn't connected to any EHV system, bank or WPS. It's here to explain an idea in 3 minutes.<span class="by">Yaseen Shafi · +971 50 412 9077 · yaseenshafi15@gmail.com</span></div>
+  </section>
+  <section class="isl" data-s="1">
+   <div class="ikick">01 · The problem</div>
+   <h2 class="ih2">Overtime is earned on site, but paid from the office</h2>
+   <p class="ilead">Every hour passes through several hands before it reaches the bank. Each handover is a chance for a mistake.</p>
+   <div class="flow">
+    <div class="fnode"><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V10l7-5 7 5v11M9 21v-6h6v6"/></svg></span><div><b>Site crews</b><span>Hassyan · Taweelah · EV sites</span></div></div><div class="wire"></div>
+    <div class="fnode"><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.5"/><path d="M5 21c0-4 3-6.5 7-6.5s7 2.5 7 6.5"/></svg></span><div><b>Foremen</b><span>Record the hours</span></div></div><div class="wire"></div>
+    <div class="fnode"><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></span><div><b>HR</b><span>Prepares payroll</span></div></div><div class="wire"></div>
+    <div class="fnode"><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span><div><b>Finance</b><span>Approves</span></div></div><div class="wire"></div>
+    <div class="fnode"><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10l9-6 9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 21h18"/></svg></span><div><b>Bank (WPS)</b><span>Pays by the 1st</span></div></div>
+   </div>
+   <div class="pins">
+    <div class="pin"><b>Written up late</b>Hours rebuilt from memory at the end of the week.</div>
+    <div class="pin"><b>Sent twice</b>A worker moves crews and two foremen send the same hours.</div>
+    <div class="pin"><b>Not approved</b>Overtime paid without a supervisor signing it off.</div>
+    <div class="pin"><b>Over the limit</b>More than 2 hours' overtime in a day, no reason on file.</div>
+   </div>
+   <p class="cost">These are usually found <b style="color:#fff">after payday</b>, when a worker says his pay is wrong. That means corrections, extra admin, unhappy crews and, at worst, a MOHRE complaint.</p>
+  </section>
+  <section class="isl" data-s="2">
+   <div class="ikick">02 · What the big players use</div>
+   <h2 class="ih2">Same discipline, different size</h2>
+   <p class="ilead">We looked at how large contractors run payroll. The tools differ by size, but the habits are the same.</p>
+   <div class="tiers">
+    <div class="tier"><div class="tz">Global giants</div><div class="tn">Rosendin Electric · USA</div><p>6,000+ staff, $1B+ revenue. Crews log time on a field app linked to Oracle accounting, with RFID and QR badges proving who was on site.</p><div class="tt">Construction ERP + field app · built in-house</div><a href="https://www.missioncriticalmagazine.com/articles/88593-rosendin-electric-wins-2015-gold-vision-award-from-constructech" target="_blank" rel="noopener">Source</a></div>
+    <div class="tier"><div class="tz">Gulf groups</div><div class="tn">Al Shirawi · Amana · Al Jazeera Inv.</div><p>5,000+ staff across many companies. Oracle or SAP HR and payroll, including UAE payroll, set up over months with consultants.</p><div class="tt">Oracle HCM · SAP SuccessFactors</div><a href="https://www.zawya.com/en/press-release/al-shirawi-accelerates-digital-transformation-with-oracle-hcm-jpw1ug3z" target="_blank" rel="noopener">Source</a></div>
+    <div class="tier hi"><div class="tz">Companies EHV's size</div><div class="tn">~100–500 staff, several sites</div><p>UAE payroll and HR products with biometric or GPS check-ins, or a UAE construction ERP with payroll and project timesheets.</p><div class="tt">e.g. Bayzat · Zoho Payroll · greytHR · construction ERPs</div><a href="https://www.bayzat.com/construction-logistics-facility-management" target="_blank" rel="noopener">Source</a></div>
+   </div>
+   <div class="verdict"><b>For EHV (~320 people):</b> SAP or Oracle would be overkill. A UAE payroll product connected to site check-ins and the accounts gives the same results as the giants, without a year-long project.</div>
+  </section>
+  <section class="isl" data-s="3">
+   <div class="ikick">03 · What the best systems do</div>
+   <h2 class="ih2">Six habits from SAP, Oracle &amp; Workday</h2>
+   <div class="ess">
+    <div class="es"><div class="no">1</div><b>A command centre with phases</b><p>Every step has an owner and a date: hours in, checks, calculate, approve, pay, post. SAP and Workday both run payroll this way.</p><span class="inapp">Demo: top of the pay run</span></div>
+    <div class="es"><div class="no">2</div><b>Checks before and after calculation</b><p>Before: duplicates, approvals, legal limits, missing payment details. After: anyone paid very differently from last month. Oracle and Workday flag changes over 10–15%.</p><span class="inapp">Demo: Checks</span></div>
+    <div class="es"><div class="no">3</div><b>Verified, signed hours</b><p>Face checks or badges prove who was on site, and workers sign their own hours. One contractor won a wage claim with those signatures.</p><span class="inapp">Demo: Site Hours</span></div>
+    <div class="es"><div class="no">4</div><b>One prepares, another approves</b><p>The person who enters payroll never approves it. It's the most basic payroll control, and the most common audit finding when it's missing.</p><span class="inapp">Demo: HR / Finance switch</span></div>
+    <div class="es"><div class="no">5</div><b>Every cost lands on a project</b><p>Salary, overtime and the monthly end-of-service accrual go to each job automatically, with a balanced entry for the accounts.</p><span class="inapp">Demo: Project Costs</span></div>
+    <div class="es"><div class="no">6</div><b>A WPS file that always reconciles</b><p>The bank rejects the whole file if totals are off by one dirham, so the software checks first. Workers then see their payslip in their own language.</p><span class="inapp">Demo: Pay step</span></div>
+   </div>
+   <div class="uae"><b>UAE rules</b><span>Overtime is capped at 2 hours a day, except urgent work to prevent serious loss or accidents. It is paid at least 25% extra, or 50% between 10 pm and 4 am. <a href="https://u.ae/en/information-and-services/jobs/sector-of-employment/employment-in-the-private-sector/working-hours" target="_blank" rel="noopener" style="color:#FFCE62">u.ae</a></span><b>Pay day</b><span>Each month's salaries are due by the 1st of the next month, through the Wage Protection System. <a href="https://u.ae/en/information-and-services/jobs/sector-of-employment/employment-in-the-private-sector/payment-of-wages" target="_blank" rel="noopener" style="color:#FFCE62">u.ae</a></span><b>Gratuity</b><span>21 days' basic pay per year for the first five years of service, 30 days per year after that (Article 51). <a href="https://beta.government.ae/information-and-services/jobs/end-of-service-benefits-for-employees-in-the-private-sector" target="_blank" rel="noopener" style="color:#FFCE62">u.ae</a></span></div>
+  </section>
+  <section class="isl" data-s="4">
+   <div class="ikick">04 · Getting there</div>
+   <h2 class="ih2">A practical plan for EHV</h2>
+   <div class="road">
+    <div class="rs"><span class="rn">1</span><b>Understand today's process</b><p>Sit with HR: headcount, sites, how overtime is recorded, which bank pays salaries.</p></div>
+    <div class="rs"><span class="rn">2</span><b>Compare UAE payroll software</b><p>Shortlist 2–3 products, see demos, get quotes and compare them against EHV's needs.</p></div>
+    <div class="rs"><span class="rn">3</span><b>Set up and run in parallel</b><p>Load employee data, then run one month next to the current method and match every figure.</p></div>
+    <div class="rs"><span class="rn">4</span><b>Switch, then connect sites</b><p>Go live, then bring in daily site timesheets so hours flow in automatically.</p></div>
+   </div>
+   <div class="plan">
+    <div><h4>Questions to ask every vendor</h4><ul><li>Does it create the WPS salary file for EHV's bank?</li><li>Does it handle UAE overtime, leave and gratuity?</li><li>Can it import hours from site attendance?</li><li>Does it have approval roles and a change log?</li><li>Can it report cost by project?</li></ul><p class="isrc" style="margin-top:8px">UAE products to compare include Zoho Payroll, Bayzat and greytHR.</p></div>
+    <div class="me"><h4>Where I can help</h4><ul><li><b>Procurement:</b> collect quotes and put the options side by side</li><li><b>IT:</b> set up the software, users and devices</li><li><b>Data:</b> move employee records over carefully</li><li><b>Checking:</b> compare the first runs against the current payroll, line by line</li></ul></div>
+   </div>
+   <div class="cta"><button class="ibtn red" data-action="tour-start" id="intro-tour">See it in the 2-minute tour</button><button class="ibtn" data-action="intro-close">Explore on my own</button></div>
+  </section>
+ </div>
+ <div class="if"><div class="dots" id="idots"></div><button class="ibtn" data-action="intro-back" id="ib-back">Back</button><button class="ibtn red" data-action="intro-next" id="ib-next">Next</button></div>
+</div>
+
+
+<script>
+"use strict";
+/* ---------- constants ---------- */
+const PROJECTS={
+  "P-2207":"Hassyan · 132kV cable installation",
+  "P-2211":"Taweelah · 400kV GIS maintenance",
+  "P-2215":"EV fast chargers · HV cabling"
+};
+const CLIENT={"P-2207":"DEWA / ACWA","P-2211":"TAQA","P-2215":"Tesla"};
+const SITES=["Hassyan","Taweelah","EV charger sites","DIP head office","DIP central store"];
+const RUN={label:"December 2026",period:"1–31 December 2026",payDate:"1 January 2027"};
+const HR_USER="HR officer (demo)", FIN_USER="Finance manager (demo)";
+
+var seed=function(){
+  const E=(id,name,role,site,basic,allow,allowLabel,ded,dedLabel)=>({id,code:"EMP-"+id.slice(1),name,role,site,basic,allow,allowLabel,ded,dedLabel});
+  const R=(id,emp,we,project,hours,rate,status,by,submitted,note)=>({id,emp,we,project,hours,rate,status,by,submitted,note:note||""});
+  return {
+    status:"draft", submittedAt:null, approvedAt:null, lastChange:null, seq:1,
+    employees:[
+      E("E101","Khalid M.","Site Engineer · Cables","Hassyan",800000,210000,"Housing, transport",0,""),
+      E("E102","Imran S.","Cable Jointer · EHV XLPE","Hassyan",380000,70000,"Housing, transport, site",12000,"Salary advance recovery"),
+      E("E103","Joseph D.","Cable Technician","Hassyan",280000,45000,"Housing, transport, site",7500,"Salary advance recovery"),
+      E("E104","Rakesh P.","Site Foreman · GIS","Taweelah",520000,110000,"Housing, transport, site",25000,"Loan instalment"),
+      E("E105","Sara A.","HSE Officer","DIP head office",450000,100000,"Housing, transport",0,""),
+      E("E106","Nabil H.","Storekeeper","DIP central store",300000,60000,"Housing, transport",10000,"Salary advance recovery"),
+      E("E107","Anil K.","Driver · HV crew","EV charger sites",240000,50000,"Housing, food",5000,"Salary advance recovery"),
+      E("E108","Maria L.","Document Controller","DIP head office",420000,80000,"Housing, transport",7500,"Salary advance recovery")
+    ],
+    /* rates in fils per hour; amount = hours x rate */
+    records:[
+      R("T-1041","E102","5 Dec","P-2207",10,2000,"approved","Khalid M.","6 Dec 08:10"),
+      R("T-1058","E102","12 Dec","P-2207",8,2000,"approved","Khalid M.","13 Dec 08:02"),
+      R("T-1077","E102","19 Dec","P-2211",6,2000,"approved","Rakesh P.","20 Dec 07:42"),
+      R("T-1078","E102","19 Dec","P-2211",6,2000,"duplicate","Khalid M.","20 Dec 11:05","Same worker, week, site and hours as T-1077, sent by a second foreman"),
+      R("T-1093","E102","26 Dec","P-2211",7,2000,"approved","Rakesh P.","27 Dec 07:55"),
+      R("T-1042","E103","5 Dec","P-2207",8,1625,"approved","Khalid M.","6 Dec 08:10"),
+      R("T-1059","E103","12 Dec","P-2211",6,1625,"approved","Rakesh P.","13 Dec 08:05"),
+      R("T-1079","E103","19 Dec","P-2207",6,1625,"approved","Khalid M.","20 Dec 08:15"),
+      R("T-1060","E104","12 Dec","P-2211",9,3000,"approved","Khalid M.","13 Dec 08:20"),
+      Object.assign(R("T-1094","E104","26 Dec","P-2211",6,3000,"limit","Khalid M.","27 Dec 08:01","Includes 3 h overtime on 24 Dec"),{dayHours:3,day:"24 Dec"}),
+      R("T-1043","E107","5 Dec","P-2207",10,1250,"approved","Khalid M.","6 Dec 08:12"),
+      R("T-1061","E107","12 Dec","P-2207",10,1250,"approved","Khalid M.","13 Dec 08:09"),
+      R("T-1095","E107","26 Dec","P-2215",8,1250,"pending","","27 Dec 09:30","Awaiting site supervisor sign-off")
+    ],
+    adjustments:[],
+    history:[]
+  };
+}
+const _seed0=seed;
+seed=function(){const st=_seed0();st.paidAt=null;
+  st.records.forEach(r=>{r.src=r.status==="duplicate"?"Foreman app (typed)":r.project==="P-2215"?"Foreman app · GPS":"Face check · site gate";});
+  const card={E102:1,E103:1,E106:1,E107:1};st.employees.forEach(e=>{e.payBy=card[e.id]?"Payroll card":"Bank account";});
+  const X={E101:["Mar 2016",1010000],E102:["Jun 2021",418000],E103:["Jan 2023",345000],E104:["Sep 2014",632000],E105:["Apr 2022",550000],E106:["Nov 2019",350000],E107:["Feb 2024",295000],E108:["Aug 2020",492500]};
+  const YRS={E101:10.8,E102:5.5,E103:3.9,E104:12.3,E105:4.7,E106:7.1,E107:2.9,E108:6.4};
+  st.employees.forEach(e=>{e.joined=X[e.id][0];e.nov=X[e.id][1];e.yrs=YRS[e.id];e.lang=({E102:"hi",E103:"en",E106:"ar",E107:"hi"})[e.id]||"en";});
+  st.employees.find(e=>e.id==="E106").cardMissing=true;
+  st.records.forEach(r=>{r.signed=r.src.startsWith("Face")||r.src.includes("GPS");});
+  st.explained={};st.preparedBy=null;st.approvedBy=null;
+  return st;};
+let S=seed();
+let ui={tab:"employees", sheet:null, busy:false, introDismissed:false, site:"", role:"hr", slipLang:null};
+
+/* ---------- money (integer fils only) ---------- */
+function m(f){const neg=f<0,v=Math.abs(Math.round(f));const s=Math.floor(v/100).toLocaleString("en-US")+"."+String(v%100).padStart(2,"0");return (neg?"−":"")+s;}
+function sm(f){return (f>0?"+":f<0?"−":"±")+m(Math.abs(f));}
+function plain(f){const neg=f<0,v=Math.abs(f);return (neg?"-":"")+Math.floor(v/100)+"."+String(v%100).padStart(2,"0");}
+function parseMoney(str){
+  const s=String(str).trim().replace(/,/g,"").replace(/^AED\s*/i,"");
+  if(s==="")return {err:"Enter an amount, for example 425 or 425.50"};
+  if(/^-/.test(s))return {err:"Amount can't be negative"};
+  if(!/^\d+(\.\d+)?$/.test(s))return {err:"Use numbers only, for example 425.50"};
+  if(/\.\d{3,}$/.test(s))return {err:"Use at most 2 decimal places (fils)"};
+  const [a,b=""]=s.split(".");
+  if(a.length>6)return {err:"Amount looks too large (max 999,999.99)"};
+  return {v:parseInt(a,10)*100+parseInt((b+"00").slice(0,2),10)};
+}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const now=()=>{const d=new Date();return d.toLocaleDateString("en-GB",{day:"numeric",month:"short"})+", "+d.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});};
+
+/* ---------- one data model, derived figures ---------- */
+const emp=id=>S.employees.find(e=>e.id===id);
+const counts=r=>r.status==="approved"||r.status==="pending"||r.status==="limit";
+function recAmt(r){return r.hours*r.rate;}
+function calc(e){
+  const recs=S.records.filter(r=>r.emp===e.id);
+  const counted=recs.filter(counts);
+  const adj=S.adjustments.filter(a=>a.emp===e.id);
+  const otRec=counted.reduce((s,r)=>s+recAmt(r),0);
+  const otAdj=adj.reduce((s,a)=>s+a.amount,0);
+  const ot=otRec+otAdj;
+  const hours=counted.reduce((s,r)=>s+r.hours,0);
+  const gross=e.basic+e.allow+ot;
+  return {recs,counted,adj,otRec,otAdj,ot,hours,gross,net:gross-e.ded};
+}
+function totals(){
+  let g=0,d=0,n=0;
+  S.employees.forEach(e=>{const c=calc(e);g+=c.gross;d+=e.ded;n+=c.net;});
+  return {gross:g,ded:d,net:n,count:S.employees.length};
+}
+function reviewItems(){
+  const items=[];
+  S.records.forEach(r=>{
+    if(r.status==="duplicate"){
+      const orig=S.records.find(o=>o.id!==r.id&&o.emp===r.emp&&o.we===r.we&&o.project===r.project&&o.hours===r.hours&&o.status!=="duplicate");
+      items.push({key:"dup-"+r.id,type:"dup",rec:r,orig});
+    }
+    if(r.status==="pending")items.push({key:"pend-"+r.id,type:"pend",rec:r});
+    if(r.status==="limit")items.push({key:"lim-"+r.id,type:"limit",rec:r});
+  });
+  S.employees.forEach(e=>{if(e.cardMissing)items.push({key:"data-"+e.id,type:"data",rec:{emp:e.id,id:e.code}});});
+  S.employees.forEach(e=>{const v=variance(e);if(Math.abs(v.pct)>VAR_LIMIT&&S.explained[e.id]!==v.net)items.push({key:"var-"+e.id,type:"var",rec:{emp:e.id,id:e.code},v});});
+  return items;
+}
+const VAR_LIMIT=15;
+function variance(e){const net=calc(e).net;return {net,nov:e.nov,diff:net-e.nov,pct:e.nov?((net-e.nov)/e.nov*100):0};}
+const CHK={dup:"Same hours sent twice",pend:"Overtime not approved",limit:"Over the 2-hour daily limit",data:"Missing payment details",var:"Big change vs last month"};
+const SEV={dup:"Critical",limit:"Critical",data:"Critical",pend:"Warning",var:"Warning"};
+const PHASE={dup:"pre",limit:"pre",data:"pre",pend:"pre",var:"post"};
+function fixData(id){if(!editable()||ui.role!=="hr")return;const e=emp(id);if(!e||!e.cardMissing)return;e.cardMissing=false;log({kind:"review",emp:id,title:"Payroll card details added",reason:"Card issued by the WPS agent; details entered so the salary file can be built (sample)."});render();toast("Card details added");}
+function explainVar(id){if(!editable()||ui.role!=="hr")return;const e=emp(id),v=variance(e);S.explained[id]=v.net;log({kind:"review",emp:id,title:`Pay change vs November explained (${v.pct>0?"+":""}${v.pct.toFixed(1)}%)`,reason:"Higher approved overtime on the Hassyan cable pull this month; checked against signed timesheets."});render();toast("Marked as explained");}
+function eosbMonthly(e){const days=e.yrs>=5?30:21;return Math.round(e.basic*days/30/12);}
+function setRole(r){ui.role=r;render();toast(r==="fin"?"Now acting as Finance manager":"Now acting as HR officer");}
+function empOpen(id){return reviewItems().some(i=>i.rec.emp===id);}
+function empChanged(id){return S.history.some(h=>h.emp===id&&h.kind==="edit");}
+function projectAlloc(){
+  const map={};
+  Object.keys(PROJECTS).forEach(k=>map[k]={code:k,hours:0,amt:0,lines:[]});
+  map["_none"]={code:"_none",hours:0,amt:0,lines:[]};
+  S.records.filter(counts).forEach(r=>{const p=map[r.project];p.hours+=r.hours;p.amt+=recAmt(r);p.lines.push({emp:r.emp,txt:"Week ending "+r.we+" · "+r.hours+" h"+(r.status==="pending"?" · provisional":""),amt:recAmt(r)});});
+  S.adjustments.forEach(a=>{const p=map[a.project||"_none"];p.amt+=a.amount;p.lines.push({emp:a.emp,txt:"HR adjustment · "+a.reason,amt:a.amount});});
+  return map;
+}
+const CC={"Hassyan":"P-2207","Taweelah":"P-2211","EV charger sites":"P-2215","DIP head office":"OH","DIP central store":"OH"};
+const CCNAME=k=>k==="OH"?"Head office & central store":PROJECTS[k];
+function labourCost(){
+  const m0={};[...Object.keys(PROJECTS),"OH"].forEach(k=>m0[k]={base:0,ot:0});
+  S.employees.forEach(e=>{const home=CC[e.site]||"OH";m0[home].base+=e.basic+e.allow;const c=calc(e);
+    c.counted.forEach(r=>{m0[r.project].ot+=recAmt(r);});c.adj.forEach(a=>{m0[a.project||home].ot+=a.amount;});});
+  return m0;
+}
+function journal(){
+  const lc=labourCost(),t=totals(),lines=[];
+  Object.keys(lc).forEach(k=>{const v=lc[k].base+lc[k].ot;if(v)lines.push({acc:"Labour cost · "+(k==="OH"?"Overheads":k),cc:CCNAME(k),dr:v,cr:0});});
+  const eo={};S.employees.forEach(e=>{const k=CC[e.site]||"OH";eo[k]=(eo[k]||0)+eosbMonthly(e);});
+  Object.keys(eo).forEach(k=>lines.push({acc:"End-of-service accrual · "+(k==="OH"?"Overheads":k),cc:CCNAME(k),dr:eo[k],cr:0}));
+  lines.push({acc:"Salary advances & loans recovered",cc:"Balance sheet",dr:0,cr:t.ded});
+  lines.push({acc:"End-of-service provision",cc:"Balance sheet",dr:0,cr:Object.values(eo).reduce((a,v)=>a+v,0)});
+  lines.push({acc:"Salaries payable (WPS)",cc:"Balance sheet",dr:0,cr:t.net});
+  return lines;
+}
+function payMix(){const o={bank:{n:0,a:0},card:{n:0,a:0}};S.employees.forEach(e=>{const k=e.payBy==="Payroll card"?"card":"bank";o[k].n++;o[k].a+=calc(e).net;});return o;}
+function releasePay(){
+  if(S.status!=="approved")return;
+  if(ui.role!=="fin"){toast("Only Finance can release salaries");return;}
+  if(S.employees.some(e=>e.cardMissing))return;
+  S.status="paid";S.paidAt=now();const pm=payMix();
+  log({kind:"flow",actor:FIN_USER,title:`Salaries released through WPS (simulated) · ${pm.bank.n} bank transfers, ${pm.card.n} payroll cards · AED ${m(totals().net)}`});
+  render();toast("Salaries released (simulated)");
+}
+function log(entry){S.history.unshift(Object.assign({t:now(),actor:HR_USER},entry));}
+const editable=()=>S.status==="draft";
+const hrOnly=()=>editable()&&ui.role==="hr";
+
+/* ---------- rendering ---------- */
+function phases(){
+  const items=reviewItems(),pre=items.filter(i=>PHASE[i.type]==="pre").length,post=items.filter(i=>PHASE[i.type]==="post").length,st=S.status;
+  const P=[
+    {n:"Collect site hours",who:"Foremen",due:"27 Dec",state:"done",note:`${S.records.length} timesheets in`},
+    {n:"Checks before calculation",who:"HR",due:"28 Dec",state:pre?"open":"done",note:pre?`${pre} to resolve`:"All clear"},
+    {n:"Calculate & compare",who:"HR",due:"29 Dec",state:pre?"wait":post?"open":"done",note:post?`${post} to explain`:"Matches November"},
+    {n:"Approve",who:"Finance",due:"30 Dec",state:st==="approved"||st==="paid"?"done":st==="submitted"?"open":"wait",note:st==="approved"||st==="paid"?"Approved":st==="submitted"?"Waiting for Finance":"Not yet"},
+    {n:"Pay through WPS",who:"Finance",due:"by 1 Jan",state:st==="paid"?"done":st==="approved"?"open":"wait",note:st==="paid"?"Paid":st==="approved"?"Ready to release":"Not yet"},
+    {n:"Post to accounts",who:"Automatic",due:"on approval",state:st==="approved"||st==="paid"?"done":"wait",note:st==="approved"||st==="paid"?"Posted":"Waits for approval"}];
+  return `<ol class="phases" id="phases">${P.map((x,i)=>`<li class="${x.state}"><span class="pn">${x.state==="done"?"✓":i+1}</span><div><b>${x.n}</b><span>${x.who} · ${x.due}</span><em>${x.note}</em></div></li>`).join("")}</ol>`;
+}
+function render(){
+  const t=totals(),items=reviewItems(),open=items.length,lc=S.lastChange;
+  if(!ui.tab||!["employees","exceptions","timesheets","projects","activity"].includes(ui.tab))ui.tab="employees";
+  document.querySelectorAll(".roles button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.role===ui.role));
+  const otTot=S.employees.reduce((a,e)=>a+calc(e).ot,0),otH=S.employees.reduce((a,e)=>a+calc(e).hours,0);
+  const novTot=S.employees.reduce((a,e)=>a+e.nov,0),dNov=t.net-novTot;
+  const bdg=S.status==="draft"?'<span class="bdg draft">Draft</span>':S.status==="submitted"?'<span class="bdg pend">Pending approval</span>':S.status==="approved"?'<span class="bdg ok">Approved</span>':'<span class="bdg ok">Paid</span>';
+  const fin=ui.role==="fin";
+  const acts=S.status==="draft"?`<button class="btn" data-action="export" id="btn-export">Export</button><button class="btn primary" data-action="submit" id="btn-submit" ${fin?'aria-disabled="true" title="HR submits the pay run"':""}>Submit for Approval</button>`:
+    S.status==="submitted"?`<button class="btn" data-action="return" ${fin?"":'aria-disabled="true"'}>Reject</button><button class="btn primary" data-action="approve" id="btn-approve">Approve (Finance)</button>`:
+    `<button class="btn" data-action="export" id="btn-export">Export</button>`;
+  const banner=S.status==="draft"&&open?`<div class="pt" id="pending"><div><b>PENDING TASKS</b>${open} check${open>1?"s":""} need${open>1?"":"s"} attention before this pay run can be submitted. <button class="lk" data-action="tab" data-tab="exceptions">Review checks</button></div></div>`:
+    S.status==="submitted"?`<div class="pt" id="waiting"><div><b>WAITING FOR FINANCE</b>Prepared by ${esc(S.preparedBy||HR_USER)} on ${esc(S.submittedAt)}. Pay lines are locked until Finance approves or rejects.${fin?"":` <button class="lk" data-action="role" data-role="fin">Switch to Finance</button>`}</div></div>`:
+    S.status==="approved"||S.status==="paid"?payPanel():"";
+  const info=lc&&S.status==="draft"?`<div class="info" id="receipt"><b>${esc(lc.name)}</b> · ${lc.lines.map(esc).join("; ")} · Net pay ${m(lc.netBefore)} → ${m(lc.netAfter)} · Employees' net pay ${m(lc.runBefore)} → ${m(lc.runAfter)} (${sm(lc.runAfter-lc.runBefore)})</div>`:"";
+  const tab=(id,l,c)=>`<button role="tab" aria-selected="${ui.tab===id}" data-action="tab" data-tab="${id}" id="tab-${id}">${l}${c!==undefined?`<span class="c ${c?"":"z"}" ${id==="exceptions"?'id="kpi-review"':""}>${c}</span>`:""}</button>`;
+  document.getElementById("app").innerHTML=`
+  <div class="crumb">Pay Runs › ${RUN.label} · acting as <b>${fin?"Finance manager":"HR officer"}</b></div>
+  <div class="ph"><h1>Regular Payroll ${bdg}</h1><div class="ph-act"><button class="btn mob-reset" data-action="reset">Reset</button>${acts}</div></div>
+  ${phases()}
+  ${banner}${info}
+  <div class="sumc">
+    <div><div class="per">Period: ${RUN.label} | 31 Base Days</div><div class="two"><div><div class="amt">AED ${m(t.gross)}</div><div class="cap">Payroll cost</div></div><div><div class="amt" id="kpi-net">AED ${m(t.net)}</div><div class="cap">Employees' net pay</div><div class="was2">${lc?`was ${m(lc.runBefore)} · `:""}<span class="${Math.abs(dNov/novTot*100)>VAR_LIMIT?"neg":""}">${dNov>=0?"+":"−"}${(Math.abs(dNov)/novTot*100).toFixed(1)}% vs November</span></div></div></div></div>
+    <div class="payday"><div class="cap">Pay day</div><div class="d">01</div><div class="sub2">JAN, 2027</div><div class="sub2" style="margin-top:4px">${t.count} Employees</div></div>
+    <div><div class="kv"><span>Overtime (${otH} h)</span><span>AED ${m(otTot)}</span><span>Total deductions</span><span>AED ${m(t.ded)}</span><span>End-of-service accrual</span><span>AED ${m(S.employees.reduce((a,e)=>a+eosbMonthly(e),0))}</span></div></div>
+  </div>
+  <div class="tabs2" role="tablist">${tab("employees",'<span class="lg">Employees</span><span class="sm">Staff</span>')}${tab("exceptions",'<span class="lg">Checks</span><span class="sm">Checks</span>',open)}${tab("timesheets",'<span class="lg">Site Hours</span><span class="sm">Hours</span>')}${tab("projects",'<span class="lg">Project Costs</span><span class="sm">Costs</span>')}${tab("activity",'<span class="lg">Activity Log</span><span class="sm">Log</span>')}</div>
+  ${ui.tab==="employees"?empView():ui.tab==="exceptions"?exView():ui.tab==="timesheets"?tsView():ui.tab==="projects"?projView():actView()}
+  <div class="foot2">Concept by Yaseen Shafi. Not an EHV system: sites from ehvemc.com, all people and amounts are sample data. Not connected to any bank or WPS.</div>`;
+}
+function vchip(e){const v=variance(e),big=Math.abs(v.pct)>VAR_LIMIT;return `<span class="vc ${big?"big":v.pct>0.05?"up":v.pct<-0.05?"down":""}" title="November: ${m(e.nov)}">${Math.abs(v.pct)<0.05?"no change":(v.pct>0?"+":"−")+Math.abs(v.pct).toFixed(1)+"%"}</span>`;}
+function tagFor(e){return empOpen(e.id)?'<span class="bdg ex">Check</span>':empChanged(e.id)?'<span class="bdg ed">Edited</span>':"";}
+function empView(){
+  const ed=editable();
+  const rows=S.employees.map(e=>{const c=calc(e);return `<tr id="row-${e.id}"><td><button class="nm" data-action="detail" data-id="${e.id}">${esc(e.name)}</button> ${tagFor(e)}<div class="sub2">${e.code} · ${esc(e.role)}</div></td><td>${esc(e.site)}</td><td class="r">${c.hours||"–"}</td><td class="r">${m(c.gross)}</td><td class="r">${m(e.ded)}</td><td class="r"><b id="net-${e.id}">${m(c.net)}</b></td><td class="r">${vchip(e)}</td><td class="r"><button class="lnk" data-action="edit" data-id="${e.id}" id="edit-${e.id}" ${ed?"":'aria-disabled="true"'}>${ed?"Edit":"Locked"}</button></td></tr>`;}).join("");
+  const cards=S.employees.map(e=>{const c=calc(e);return `<div class="mc"><div><button class="nm" data-action="detail" data-id="${e.id}">${esc(e.name)}</button> ${tagFor(e)}<div class="sub2">${esc(e.role)} · ${esc(e.site)}</div></div><div class="np" id="mnet-${e.id}">${m(c.net)}</div><div class="row2"><span class="sub2">OT ${c.hours||0} h · ${vchip(e)}</span><button class="lnk" data-action="edit" data-id="${e.id}" id="medit-${e.id}" ${ed?"":'aria-disabled="true"'}>${ed?"Edit":"Locked"}</button></div></div>`;}).join("");
+  return `<div class="toolbar"><span>All Employees (${S.employees.length})</span><span>Amounts in AED</span></div>
+  <table class="tbl dt"><thead><tr><th>Employee name</th><th>Site</th><th class="r">OT hours</th><th class="r">Gross pay</th><th class="r">Deductions</th><th class="r">Net pay</th><th class="r">vs Nov</th><th></th></tr></thead><tbody>${rows}</tbody>
+  <tfoot><tr><td>Total</td><td></td><td></td><td class="r">${m(totals().gross)}</td><td class="r">${m(totals().ded)}</td><td class="r">${m(totals().net)}</td><td></td><td></td></tr></tfoot></table>
+  <div class="mcards">${cards}</div>`;
+}
+function exView(){
+  const items=reviewItems(),dis=hrOnly()?"":"disabled",site=r=>esc(PROJECTS[r.project].split(" · ")[0]);
+  const card=i=>{const e=emp(i.rec.emp),r=i.rec,sev=SEV[i.type];
+    const head=(t)=>`<span class="sv ${sev==="Critical"?"crit":"warn"}">${sev}</span><h4>${t} · ${esc(e.name)}</h4>`;
+    let body="",act="";
+    if(i.type==="dup"){body=`${r.id} repeats ${i.orig?i.orig.id:""}: ${r.hours} h at ${site(r)}, week ending ${r.we}. ${esc(i.orig?i.orig.by:"")}'s copy was face-checked; ${esc(r.by)} typed the second one. Not paid unless you say so.`;act=`<button class="btn small primary" data-action="dup-exclude" data-id="${r.id}" id="act-dup" ${dis}>Exclude duplicate</button>`;}
+    else if(i.type==="pend"){body=`${r.id}: ${r.hours} h at ${site(r)}, week ending ${r.we} (AED ${m(recAmt(r))}). Awaiting site supervisor approval.`;act=`<button class="btn small" data-action="pend-hold" data-id="${r.id}" ${dis}>Move to next month</button><button class="btn small primary" data-action="pend-approve" data-id="${r.id}" id="act-pend" ${dis}>Mark approved</button>`;}
+    else if(i.type==="limit"){body=`${r.id}: ${r.dayHours} h overtime on ${r.day} at ${site(r)}. UAE limit is 2 h a day except urgent work.`;act=`<button class="btn small" data-action="lim-cap" data-id="${r.id}" id="act-cap" ${dis}>Pay 2 h only</button><button class="btn small primary" data-action="lim-keep" data-id="${r.id}" id="act-lim" ${dis}>Confirm urgent work</button>`;}
+    else if(i.type==="data"){body=`No payroll card number on file. Without it his line in the WPS salary file can't be built, so he couldn't be paid on time.`;act=`<button class="btn small primary" data-action="data-fix" data-id="${e.id}" id="act-data" ${dis}>Add card details</button>`;}
+    else {body=`Net pay ${m(i.v.net)} vs ${m(i.v.nov)} in November (${i.v.pct>0?"+":""}${i.v.pct.toFixed(1)}%). Anything over ±${VAR_LIMIT}% needs a reason before approval.`;act=`<button class="btn small primary" data-action="var-explain" data-id="${e.id}" id="act-var" ${dis}>Explain change</button>`;}
+    return `<div class="exrow" id="ri-${i.key}"><span class="sev ${sev==="Critical"?"":"w"}"></span><div>${head(CHK[i.type])}<div class="dd">${body}</div></div><div class="aa">${act}</div></div>`;};
+  const pre=items.filter(i=>PHASE[i.type]==="pre"),post=items.filter(i=>PHASE[i.type]==="post");
+  const res=S.history.filter(h=>h.kind==="review").map(h=>`<div class="exrow res"><span class="sev"></span><div><h4>${esc(h.title)}${h.emp?" · "+esc(emp(h.emp).name):""}</h4><div class="dd">${esc(h.reason)} · ${esc(h.actor)} · ${esc(h.t)}</div></div><div></div></div>`).join("");
+  const grp=(t,sub,arr,id)=>`<div class="exg" id="${id}"><div class="toolbar"><span><b>${t}</b> · ${sub}</span><span>${arr.length?arr.length+" open":"All clear ✓"}</span></div>${arr.map(card).join("")}</div>`;
+  return `<div id="exlist">${grp("Before calculation","hours, approvals, legal limits, payment details",pre,"ex-pre")}${grp("After calculation","each person compared with November",post,"ex-post")}${res?`<div class="toolbar" style="margin-top:14px"><span><b>Resolved</b></span><span></span></div>${res}`:""}${hrOnly()||!items.length?"":`<div class="empty2">Checks are resolved by HR. <button class="lk" data-action="role" data-role="hr">Switch to HR</button></div>`}</div>`;
+}
+function stepper(){
+  const st=["draft","submitted","approved","paid"],lab=["Draft","Submitted","Approved","Paid"],i=S.status==="paid"?4:st.indexOf(S.status);
+  return `<ol class="stp" aria-label="Pay run progress">${lab.map((l,k)=>`<li class="${k<i?"done":k===i?"cur":""}"><span>${k<i?"✓":k+1}</span>${l}</li>`).join("")}</ol>`;
+}
+function payPanel(){
+  const pm=payMix(),t=totals(),paid=S.status==="paid";
+  return `<div class="pay ${paid?"paid":""}" id="approved"><div class="pay-h"><div><b>${paid?"Salaries paid":"Approved · ready to pay"}</b><span>${paid?`Released through the WPS agent (simulated) on ${esc(S.paidAt)}`:`Approved by Finance (simulated) on ${esc(S.approvedAt)}. Approved by ${esc(S.approvedBy||FIN_USER)}, prepared by ${esc(S.preparedBy||HR_USER)}. Labour cost posted to project accounts.`}</span></div><span class="ph-act"><button class="btn" data-action="sif" id="btn-sif">Preview salary file</button>${paid?"":`<button class="btn primary" data-action="release" id="btn-release" ${ui.role==="fin"?"":'aria-disabled="true" title="Finance releases salaries"'}>Release salaries via WPS</button>`}</span></div>
+  <div class="pay-g"><div><span>WPS salary file</span><b>${t.count} employees · AED ${m(t.net)}</b><em>${paid?"Sent to WPS agent":"Prepared, not sent"} · sample only</em></div><div><span>Bank transfer</span><b>${pm.bank.n} · AED ${m(pm.bank.a)}</b><em>Staff with bank accounts</em></div><div><span>Payroll card</span><b>${pm.card.n} · AED ${m(pm.card.a)}</b><em>Site workers without bank accounts</em></div></div></div>`;
+}
+function tsView(){
+  const st={approved:'<span class="bdg ok">Approved</span>',pending:'<span class="bdg pend">Awaiting approval</span>',limit:'<span class="bdg ex">Over daily limit</span>',duplicate:'<span class="bdg ex">Duplicate</span>',excluded:'<span class="bdg draft">Excluded</span>',held:'<span class="bdg draft">Next month</span>'};
+  const ic=src=>src.startsWith("Face")?'<span class="src v">✓ Face check</span>':src.includes("GPS")?'<span class="src v">✓ App + GPS</span>':'<span class="src u">Typed by foreman</span>';
+  const rows=[...S.records].sort((x,y)=>x.id.localeCompare(y.id)).map(r=>`<tr><td>${r.id}</td><td><b>${esc(emp(r.emp).name)}</b><div class="sub2">${esc(PROJECTS[r.project].split(" · ")[0])} · w/e ${r.we}</div></td><td class="r">${r.hours} h</td><td>${ic(r.src)}</td><td>${r.signed?'<span class="src v">✓ Signed</span>':'<span class="src u">Not signed</span>'}</td><td>${r.by?esc(r.by.replace(" (recorded by HR, simulated)","")):"–"}</td><td>${st[r.status]||""}</td></tr>`).join("");
+  return `<div id="tslist"><div class="toolbar"><span>${S.records.length} overtime timesheets this month</span><span class="lg">Verified at site · signed by the worker</span></div><div class="tscroll"><table class="tbl tts"><thead><tr><th>Ref</th><th>Employee · site</th><th class="r">OT</th><th>Source</th><th>Worker</th><th>Approved by</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
+}
+function projView(){
+  const lc=labourCost(),j=journal(),tot=Object.values(lc).reduce((a,v)=>a+v.base+v.ot,0),posted=S.status==="approved"||S.status==="paid";
+  const eo={};S.employees.forEach(e=>{const k=CC[e.site]||"OH";eo[k]=(eo[k]||0)+eosbMonthly(e);});
+  const rows=Object.keys(lc).map(k=>`<tr><td><b>${k==="OH"?"Overheads":k}</b><div class="sub2">${esc(CCNAME(k))}${k!=="OH"?" · "+esc(CLIENT[k]):""}</div></td><td class="r">${m(lc[k].base)}</td><td class="r">${m(lc[k].ot)}</td><td class="r">${m(eo[k]||0)}</td><td class="r"><b>${m(lc[k].base+lc[k].ot+(eo[k]||0))}</b></td></tr>`).join("");
+  const eot=Object.values(eo).reduce((a,v)=>a+v,0);
+  const dr=j.reduce((a,l)=>a+l.dr,0),cr=j.reduce((a,l)=>a+l.cr,0);
+  return `<div id="costs"><div class="toolbar"><span>Labour cost by project, December 2026</span><span>AED</span></div><div class="tscroll"><table class="tbl tcost"><thead><tr><th>Project</th><th class="r">Salary &amp; allowances</th><th class="r">Overtime</th><th class="r">End-of-service*</th><th class="r">Total labour cost</th></tr></thead><tbody>${rows}</tbody><tfoot><tr><td>Total</td><td></td><td></td><td class="r">${m(eot)}</td><td class="r">${m(tot+eot)}</td></tr></tfoot></table></div>
+  <p class="calm" style="margin:8px 0 0">*Monthly accrual for end-of-service gratuity: 21 days' basic pay per year for the first five years, 30 days after that (UAE Labour Law, Article 51). Simplified for the demo.</p>
+  <div class="jh"><b>Journal entry for the accounts</b><span class="bdg ${posted?"ok":"draft"}">${posted?"Posted on approval (simulated)":"Posts automatically when Finance approves"}</span></div>
+  <div class="tscroll"><table class="tbl tjr" id="journal"><thead><tr><th>Account</th><th>Cost centre</th><th class="r">Debit</th><th class="r">Credit</th></tr></thead><tbody>${j.map(l=>`<tr><td>${esc(l.acc)}</td><td class="sub2">${esc(l.cc)}</td><td class="r">${l.dr?m(l.dr):""}</td><td class="r">${l.cr?m(l.cr):""}</td></tr>`).join("")}</tbody><tfoot><tr><td>Balanced</td><td></td><td class="r">${m(dr)}</td><td class="r">${m(cr)}</td></tr></tfoot></table></div></div>`;
+}
+function actView(){
+  if(!S.history.length)return '<div class="empty2">No activity yet. Every edit, exception decision and approval is recorded here.</div>';
+  return `<div class="tscroll"><table class="tbl tact"><thead><tr><th>When</th><th>User</th><th>Action</th></tr></thead><tbody>${S.history.map(h=>`<tr><td>${esc(h.t)}</td><td>${esc(h.actor)}</td><td style="white-space:normal">${h.emp?`<b>${esc(emp(h.emp).name)}</b> · `:""}${esc(h.title)}${h.from!==undefined?`<div class="sub2">${esc(h.field)}: ${esc(h.from)} → ${esc(h.to)}</div>`:""}${h.reason?`<div class="sub2">Reason: ${esc(h.reason)}</div>`:""}</td></tr>`).join("")}</tbody></table></div>`;
+}
+function openLog(){
+  openSheet("Change log",RUN.label+" · newest first",S.history.length?S.history.map(h=>`<div class="hrow" style="padding:9px 0"><div class="w">${esc(h.t)} · ${esc(h.actor)}</div><div>${h.emp?`<b>${esc(emp(h.emp).name)}</b> · `:""}${esc(h.title)}</div>${h.from!==undefined?`<div class="num">${esc(h.field)}: ${esc(h.from)} → ${esc(h.to)}</div>`:""}${h.reason?`<div class="muted">Reason: ${esc(h.reason)}</div>`:""}</div>`).join(""):'<p class="muted">Nothing yet. Every edit and decision is saved here: who, when, old and new amount, and why.</p>','<button class="btn primary" data-action="close">Close</button>');
+}
+function openWhy(){
+  openSheet("Why it works","What electrical contractors abroad do, and what fits EHV",`<ol class="whylist">
+  <li><b>Hours are entered on site every day, not rebuilt at the end of the week.</b> Motor City Electric's foremen spend about 3 minutes a day on it instead of reconstructing a week from memory. <a href="https://www.rhumbix.com/blog/motor-city-electric-rhumbix-modernizing-timekeeping-across-nine-companies" target="_blank" rel="noopener">Source</a><span class="fit">For EHV: foremen at Hassyan, Taweelah and other sites send hours daily from a phone.</span></li>
+  <li><b>Supervisors approve hours before payroll.</b> Payroll only pays signed-off time. <a href="https://www.rhumbix.com/blog/motor-city-electric-rhumbix-modernizing-timekeeping-across-nine-companies" target="_blank" rel="noopener">Source</a><span class="fit">For EHV: the "Overtime not approved yet" check.</span></li>
+  <li><b>The system flags problems automatically.</b> Duplicates from two foremen, missing days and too many hours are caught before payday, not when a worker complains. <a href="https://www.rhumbix.com/blog/stop-the-friday-payroll-fire-drill-how-growing-contractors-eliminate-the-weekly-chaos-by-addressing-time-tracking" target="_blank" rel="noopener">Source</a><span class="fit">For EHV: the duplicate check, plus a check against the UAE 2-hour daily overtime limit. <a href="https://u.ae/en/information-and-services/jobs/sector-of-employment/employment-in-the-private-sector/working-hours" target="_blank" rel="noopener">u.ae</a></span></li>
+  <li><b>Hours are never typed twice.</b> At Liberty Electric, rekeying crew hours into payroll took 8 hours a week and created new errors. <a href="https://www.theaccessgroup.com/en-us/construction/case-studies/liberty-electric/" target="_blank" rel="noopener">Source</a><span class="fit">For EHV: approved hours go straight into the payroll product that makes the WPS file.</span></li>
+  <li><b>Every change keeps a who, when and why.</b> Employers need to show they paid correctly, not just say so. <a href="https://www.constructiondive.com/news/inaccurate-time-records-contractor-compliance-liability/825438/" target="_blank" rel="noopener">Source</a><span class="fit">For EHV: the change log and the required reason on every edit.</span></li>
+  <li><b>Check who was actually on site.</b> Prism Electric found thousands of identical, rounded-up timesheets before moving to verified check-ins. <a href="https://smartbarrel.io/case-study/prism-electric-accurate-timekeeping-field-growth/" target="_blank" rel="noopener">Source</a><span class="fit">For EHV: UAE contractors already use face-check attendance on site, which can feed payroll. Not shown in this demo. <a href="https://zawya.com/en/press-release/nntcs-ifalcon-foreman-application-boosts-efficiency-at-al-nasiya-construction-v3t5zsim" target="_blank" rel="noopener">UAE example</a></span></li>
+  </ol><p class="calm">Most sources are software vendors writing about their own customers, so treat their savings figures as claims, not promises.</p>`,'<button class="btn primary" data-action="close">Close</button>');
+}
+function tabBtn(id,label,c){
+  return `<button class="tab" role="tab" aria-selected="${ui.tab===id}" data-action="tab" data-tab="${id}" id="tab-${id}">${label}${c!==undefined?`<span class="count ${c?"":"zero"}">${c}</span>`:""}</button>`;
+}
+function panel(){
+  if(ui.tab==="employees")return employeesPanel();
+  if(ui.tab==="review")return reviewPanel();
+  if(ui.tab==="projects")return projectsPanel();
+  if(ui.tab==="history")return historyPanel();
+  return aboutPanel();
+}
+function statusPill(e){
+  if(empOpen(e.id))return '<span class="pill warn">Needs review</span>';
+  if(empChanged(e.id))return '<span class="pill sub">Changed</span>';
+  return '<span class="pill ok">Ready</span>';
+}
+function employeesPanel(){
+  const t=totals();
+  const list=ui.site?S.employees.filter(e=>e.site===ui.site):S.employees;
+  const sum=f=>list.reduce((a,e)=>a+f(e),0);
+  const chips=`<div class="sites" role="group" aria-label="Filter by site"><button class="chip" aria-pressed="${!ui.site}" data-action="site" data-site="">All sites · ${S.employees.length}</button>${SITES.map(x=>`<button class="chip" aria-pressed="${ui.site===x}" data-action="site" data-site="${esc(x)}">${esc(x)} · ${S.employees.filter(e=>e.site===x).length}</button>`).join("")}</div>`;
+  const lockTxt=editable()?"Edit":"Locked";
+  const rows=list.map(e=>{const c=calc(e);return `
+    <tr class="${empChanged(e.id)?"changed":""}">
+      <td><button class="btn small" data-action="edit" data-id="${e.id}" id="edit-${e.id}" ${editable()?"":'aria-disabled="true"'}>${lockTxt}</button></td>
+      <td><button class="emp-name" data-action="detail" data-id="${e.id}">${esc(e.name)}</button><div class="emp-sub">${e.code} · ${esc(e.role)}</div><div class="emp-sub">${esc(e.site)}</div></td>
+      <td class="n">${m(e.basic)}</td><td class="n">${m(e.allow)}</td>
+      <td class="n">${m(c.ot)}${c.hours?`<div class="emp-sub">${c.hours} h${c.otAdj?" + adj.":""}</div>`:""}</td>
+      <td class="n">${m(c.gross)}</td><td class="n">${m(e.ded)}</td>
+      <td class="n net">${m(c.net)}</td>
+      <td>${statusPill(e)}</td>
+    </tr>`;}).join("");
+  const cards=list.map(e=>{const c=calc(e);return `
+    <div class="ecard ${empChanged(e.id)?"changed":""}" id="card-${e.id}">
+      <div class="ecard-top">
+        <div><div style="font-weight:650">${esc(e.name)}</div><div class="emp-sub">${e.code} · ${esc(e.role)}</div><div class="emp-sub">${esc(e.site)}</div><div style="margin-top:6px">${statusPill(e)}</div></div>
+        <div><div class="netlbl">Take-home</div><div class="netbig num">${m(c.net)}</div></div>
+      </div>
+      <dl class="num">
+        <dt>Basic</dt><dd>${m(e.basic)}</dd><dt>Allowances</dt><dd>${m(e.allow)}</dd>
+        <dt>Overtime${c.hours?` (${c.hours} h${c.otAdj?" + adj.":""})`:""}</dt><dd>${m(c.ot)}</dd>
+        <dt>Deductions</dt><dd>−${m(e.ded)}</dd>
+      </dl>
+      <div class="row-actions">
+        <button class="btn small ${editable()?"primary":""}" data-action="edit" data-id="${e.id}" id="medit-${e.id}" ${editable()?"":'aria-disabled="true"'}>${editable()?"Edit pay":"Locked"}</button>
+        <button class="btn small" data-action="detail" data-id="${e.id}">Details</button>
+        <button class="btn small" data-action="slip" data-id="${e.id}" id="mslip-${e.id}">Payslip</button>
+      </div>
+    </div>`;}).join("");
+  const lbl=ui.site?`Subtotal · ${esc(ui.site)} (${list.length})`:`Total (${t.count})`;
+  return `${chips}
+  <div class="desktop card"><table class="reg">
+    <thead><tr><th style="width:84px"><span class="sr">Action</span></th><th>Employee</th><th>Basic</th><th>Allowances</th><th>Overtime</th><th>Gross</th><th>Deductions</th><th>Net pay</th><th style="text-align:left">Status</th></tr></thead>
+    <tbody>${rows}</tbody>
+    <tfoot><tr><td></td><td>${lbl}</td><td class="n">${m(sum(e=>e.basic))}</td><td class="n">${m(sum(e=>e.allow))}</td><td class="n">${m(sum(e=>calc(e).ot))}</td><td class="n">${m(sum(e=>calc(e).gross))}</td><td class="n">${m(sum(e=>e.ded))}</td><td class="n">${m(sum(e=>calc(e).net))}</td><td></td></tr></tfoot>
+  </table></div>
+  <p class="calm desktop" style="margin-top:8px">All amounts in AED. Select an employee's name to see their site overtime records and payslip.</p>
+  <div class="mobile">${cards}<div class="ecard" style="display:flex;justify-content:space-between;font-weight:650"><span>${ui.site?"Net · "+esc(ui.site)+" ("+list.length+")":"Total net ("+t.count+")"}</span><span class="num">AED ${m(sum(e=>calc(e).net))}</span></div></div>`;
+}
+function recLine(r,withEmp){
+  const e=emp(r.emp);
+  const st={approved:'<span class="pill ok">Approved</span>',pending:'<span class="pill warn">Awaiting approval · provisional</span>',limit:'<span class="pill warn">Over daily limit · needs a reason</span>',duplicate:'<span class="pill bad">Possible duplicate · not counted</span>',excluded:'<span class="pill draft">Excluded</span>',held:'<span class="pill draft">Held to next run</span>'}[r.status];
+  return `<div class="recrow ${counts(r)?"":"off"}"><div class="a"><b>${r.id}${withEmp?" · "+esc(e.name):""} · ${r.project}</b><span class="num">${r.hours} h × ${m(r.rate)} = <b>${m(recAmt(r))}</b></span></div>
+  <div class="b">${esc(PROJECTS[r.project])} · Week ending ${r.we} · Submitted ${r.submitted}${r.by?" · Approved by "+esc(r.by):""}</div>
+  <div style="margin-top:5px">${st}${r.note?` <span class="muted" style="font-size:13px">${esc(r.note)}</span>`:""}</div></div>`;
+}
+function reviewPanel(){
+  const items=reviewItems();
+  const resolved=S.history.filter(h=>h.kind==="review");
+  let html=items.length?`<p class="calm" style="margin-top:0">Finance can't approve this run until these are resolved. Each decision is recorded in History.</p>`:`<div class="empty">Nothing needs review. The run can go to Finance.</div>`;
+  items.forEach(i=>{
+    const e=emp(i.rec.emp);
+    if(i.type==="dup"){
+      html+=`<div class="ritem" id="ri-${i.key}"><h3>Possible duplicate timesheet · ${esc(e.name)}</h3>
+      <p>Two site records have the same employee, week, project and hours. The second one is <b>not counted</b> while this is open.</p>
+      <div class="cmp"><div class="rec"><div class="t">Original · ${i.orig?i.orig.id:"–"}</div>${i.orig?`${i.orig.project} · W/E ${i.orig.we} · ${i.orig.hours} h · AED ${m(recAmt(i.orig))}<br><span class="muted">Submitted ${i.orig.submitted}</span>`:""}</div>
+      <div class="rec"><div class="t">Suspected duplicate · ${i.rec.id}</div>${i.rec.project} · W/E ${i.rec.we} · ${i.rec.hours} h · AED ${m(recAmt(i.rec))}<br><span class="muted">Submitted ${i.rec.submitted}</span></div></div>
+      <div class="actions" style="margin-top:6px"><button class="btn primary small" data-action="dup-exclude" data-id="${i.rec.id}" id="act-dup" ${editable()?"":"disabled"}>Exclude duplicate</button><span class="calm">The original stays in the run; the duplicate is kept on file with the reason.</span></div></div>`;
+    }else{
+      html+=`<div class="ritem" id="ri-${i.key}"><h3>Overtime awaiting supervisor approval · ${esc(e.name)}</h3>
+      <p>${i.rec.hours} h on ${i.rec.project} (${esc(PROJECTS[i.rec.project])}), week ending ${i.rec.we}, is included <b>provisionally</b>: AED ${m(recAmt(i.rec))}.</p>
+      <div class="actions" style="margin-top:6px"><button class="btn primary small" data-action="pend-approve" data-id="${i.rec.id}" id="act-pend" ${editable()?"":"disabled"}>Record supervisor approval</button><button class="btn small" data-action="pend-hold" data-id="${i.rec.id}" ${editable()?"":"disabled"}>Hold to next month</button></div>
+      <p class="calm">In a live setup the supervisor would approve in their own app. Here HR records it on their behalf (simulated).</p></div>`;
+    }
+  });
+  if(resolved.length){html+=`<div class="section-title">Resolved</div>`+resolved.map(h=>`<div class="ritem done"><h3 style="font-size:15px">${esc(h.title)}</h3><p>${esc(h.reason)}</p><p class="calm">${esc(h.actor)} · ${esc(h.t)}</p></div>`).join("");}
+  return html;
+}
+function projectsPanel(){
+  const map=projectAlloc();
+  const total=Object.values(map).reduce((s,p)=>s+p.amt,0);
+  const block=(p,title,sub)=>`<details class="proj" ${p.lines.length?"":""}><summary><span><b>${title}</b><div class="emp-sub">${sub}</div></span><span class="num" style="text-align:right"><b>AED ${m(p.amt)}</b><div class="emp-sub">${p.hours?p.hours+" h":""}</div></span></summary>
+   <div class="body">${p.lines.length?p.lines.map(l=>`<div class="line"><span class="k">${esc(emp(l.emp).name)} · ${esc(l.txt)}</span><span class="v num">${sm(l.amt).replace("+","")}</span></div>`).join(""):'<div class="muted">No lines.</div>'}</div></details>`;
+  return `<p class="calm" style="margin-top:0">Site names come from EHV's public project list; the costs are made up. Overtime cost <b>allocated to projects</b> from approved site timesheets and project-tagged HR adjustments. Each person is still paid once, on one payslip.</p>
+  ${Object.keys(PROJECTS).map(k=>block(map[k],k+" · "+esc(PROJECTS[k]),"Client: "+esc(CLIENT[k])+" · allocated overtime")).join("")}
+  ${map._none.amt?block(map._none,"Not allocated to a project","HR adjustments without a project"):""}
+  <div class="card" style="padding:12px 14px;display:flex;justify-content:space-between;font-weight:650"><span>Total overtime in this run</span><span class="num">AED ${m(total)}</span></div>
+  <p class="calm">Basic pay and allowances are <b>not allocated</b> to projects in this demo. Whether to spread them by approved hours is a Finance policy decision.</p>`;
+}
+function historyPanel(){
+  if(!S.history.length)return `<div class="empty">No changes yet. Edits, review decisions and approvals will appear here with old and new values.</div>`;
+  return `<div class="hist">${S.history.map(h=>`<div class="hrow"><div class="w">${esc(h.t)} · ${esc(h.actor)}</div><div>${h.emp?`<b>${esc(emp(h.emp).name)}</b> · `:""}${esc(h.title)}</div>${h.from!==undefined?`<div class="num">${esc(h.field)}: ${esc(h.from)} → ${esc(h.to)}</div>`:""}${h.reason?`<div class="muted">Reason: ${esc(h.reason)}</div>`:""}</div>`).join("")}</div>`;
+}
+function aboutPanel(){
+  return `<div class="about">
+  <p><b>What this is.</b> A working concept of a monthly pay run review, built to discuss how EHV could move payroll onto software. It runs entirely in your browser with fictional data. It is not connected to a bank, WPS or any EHV system, and it does not calculate statutory items such as gratuity or leave pay.</p>
+  <h3>Why it's shaped around EHV</h3>
+  <ul>
+  <li><b>Crews spread across sites.</b> EHV says it has 320+ people from 10 nationalities working across all seven emirates, with offices in Dubai Investment Park, Mussafah and Dhaid. That's why every person carries a site and HR can filter the run by site.</li>
+  <li><b>Overtime belongs to a project.</b> The sample sites are taken from EHV's public project list: 132kV cable at Hassyan (DEWA/ACWA), 400kV GIS maintenance at Taweelah (TAQA) and EV fast-charger cabling (Tesla). Overtime corrections must name a project so Finance can see what each job really costs.</li>
+  <li><b>Supervisors sign off hours, HR checks, Finance locks.</b> On cable jointing and GIS shutdown work, the hours come from site. Duplicate or unsigned timesheets are held for review instead of paid.</li>
+  <li><b>Hours worth recording properly.</b> EHV publishes 1 million+ manhours without a lost-time injury. Clean timesheets that feed payroll also give that figure a reliable source.</li>
+  </ul>
+  <p class="calm">Company facts from <a href="https://ehvemc.com" target="_blank" rel="noopener">ehvemc.com</a>. Names of people, rates, hours and amounts are invented.</p>
+  <h3>Design decisions and where they came from</h3>
+  <ul>
+  <li><b>Pay date 1 January for the December run.</b> MOHRE's Wage Protection System resolution (No. 340 of 2026) makes the previous month's salaries due on the first day of the month. <a href="https://u.ae/en/information-and-services/jobs/sector-of-employment/employment-in-the-private-sector/payment-of-wages" target="_blank" rel="noopener">u.ae: Payment of wages</a></li>
+  <li><b>Submit and approve are separate steps, and approval locks the run.</b> Established UAE payroll products work this way. Zoho Payroll, for example, lets users without approval permission submit a pay run and produces the WPS salary file after processing. <a href="https://www.zoho.com/ae/payroll/help/employer/pay-runs.html" target="_blank" rel="noopener">Zoho Payroll: Pay runs</a></li>
+  <li><b>Overtime comes from supervisor-approved site timesheets, viewable by employee or by project.</b> US electrical contractors describe field time flowing through approval stages before reaching payroll, with payroll able to view time by employee or by project (vendor case study). <a href="https://www.rhumbix.com/blog/adams-electric-company-rhumbix" target="_blank" rel="noopener">Adams Electric case study (Rhumbix)</a></li>
+  <li><b>Sample overtime rates respect the legal floor.</b> UAE overtime is the hourly wage plus at least 25% (50% between 10pm and 4am), with up to 2 hours a day. Weekly sample timesheets stay at or under 12 hours. Rates here are fictional examples, not EHV policy. <a href="https://u.ae/en/information-and-services/jobs/sector-of-employment/employment-in-the-private-sector/working-hours" target="_blank" rel="noopener">u.ae: Working hours</a></li>
+  </ul>
+  <h3>What the export is (and isn't)</h3>
+  <p>The CSV is an <b>internal review file</b> for Finance to check figures in Excel. It is not a WPS Salary Information File (SIF) or a bank file. A live setup would generate the SIF from approved payroll software in the format the company's WPS agent bank requires.</p>
+  <h3>Before EHV could use anything like this with real salaries</h3>
+  <ul><li>HR: headcount, pay elements, overtime policy, how site hours are recorded and approved today.</li>
+  <li>Finance: approval roles, project cost codes, whether basic pay is allocated to projects, WPS agent bank.</li>
+  <li>IT: whether to configure an established UAE payroll product (preferred for statutory calculations and WPS files) and connect site timesheets, or build only the missing piece.</li></ul>
+  <p class="calm">Vendor case studies describe their own customers' results; they are not evidence of savings at EHV.</p></div>`;
+}
+
+/* ---------- sheets ---------- */
+function openSheet(title,sub,body,foot,onMount){
+  closeSheet();
+  const bd=document.createElement("div");bd.className="backdrop";bd.id="sheet";
+  bd.innerHTML=`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title"><div class="sheet-h"><div><h2 id="sheet-title">${title}</h2>${sub?`<div class="s">${sub}</div>`:""}</div><button class="x" data-action="close" aria-label="Close">×</button></div><div class="sheet-b">${body}</div>${foot?`<div class="sheet-f">${foot}</div>`:""}</div>`;
+  bd.addEventListener("click",ev=>{if(ev.target===bd)closeSheet();});
+  document.body.appendChild(bd);ui.sheet=bd;
+  if(onMount)onMount(bd);
+  if(tour.on)tour.highlight();
+}
+function closeSheet(){if(ui.sheet){ui.sheet.remove();ui.sheet=null;}}
+
+function openDetail(id){
+  const e=emp(id),c=calc(e);
+  const hist=S.history.filter(h=>h.emp===id);
+  const body=`
+  <div class="lines">
+   <div class="line"><span class="k">Basic salary</span><span class="v num">${m(e.basic)}</span></div>
+   <div class="line"><span class="k">Allowances</span><span class="v num">${m(e.allow)}</span></div>
+   <div class="line"><span class="k">Overtime from site timesheets (${c.hours} h)</span><span class="v num">${m(c.otRec)}</span></div>
+   ${c.adj.map(a=>`<div class="line sub"><span>HR adjustment${a.project?" · "+a.project:""} · ${esc(a.reason)}</span><span class="num">${sm(a.amount)}</span></div>`).join("")}
+   <div class="line"><span class="k">Gross earnings</span><span class="v num">${m(c.gross)}</span></div>
+   <div class="line"><span class="k">Deductions${e.dedLabel?" · "+esc(e.dedLabel):""}</span><span class="v num">−${m(e.ded)}</span></div>
+   <div class="line total"><span>Take-home pay</span><span class="num">AED ${m(c.net)}</span></div>
+  </div>
+  <div class="section-title">Site overtime records</div>
+  ${c.recs.length?c.recs.map(r=>recLine(r)).join(""):'<div class="muted">No overtime submitted this month.</div>'}
+  <div class="section-title">Changes this run</div>
+  ${hist.length?hist.map(h=>`<div class="recrow"><div class="a"><b>${esc(h.title)}</b><span class="muted">${esc(h.t)}</span></div>${h.from!==undefined?`<div class="num">${esc(h.field)}: ${esc(h.from)} → ${esc(h.to)}</div>`:""}${h.reason?`<div class="b">Reason: ${esc(h.reason)}</div>`:""}</div>`).join(""):'<div class="muted">No changes.</div>'}`;
+  openSheet(esc(e.name),`${e.code} · ${esc(e.role)}`,body,
+    `<button class="btn" data-action="slip" data-id="${id}">Payslip</button>${editable()?`<button class="btn primary" data-action="edit" data-id="${id}">Edit pay</button>`:""}`);
+}
+
+function openEdit(id){
+  if(editable()&&ui.role!=="hr"){openSheet("Finance can't edit pay lines","",`<p>Pay lines are prepared by HR. Finance reviews and approves, but doesn't change the figures it approves.</p>`,`<button class="btn" data-action="close">Close</button><button class="btn primary" data-action="role" data-role="hr">Switch to HR</button>`);return;}
+  if(!editable()){
+    openSheet("Run is locked","",`<p>${S.status==="approved"||S.status==="paid"?"Finance has approved this run, so pay lines can't be changed. Corrections would go into next month's run or a recalled run.":"This run is with Finance. Ask Finance to return it to HR before editing."}</p>`,`<button class="btn primary" data-action="close">OK</button>`);
+    return;
+  }
+  const e=emp(id),c=calc(e),t=totals();
+  const f=(k,label,val,hint)=>`<div class="field"><label for="f-${k}">${label}</label><div class="inp" id="w-${k}"><span>AED</span><input id="f-${k}" data-k="${k}" inputmode="decimal" autocomplete="off" value="${plain(val)}"></div>${hint?`<div class="hint">${hint}</div>`:""}<div class="err-msg" id="e-${k}"></div></div>`;
+  const body=`
+  ${f("ot","Overtime this month",c.ot,`${c.hours} h from signed-off site timesheets = ${m(c.otRec)}${c.otAdj?`; adjustments ${sm(c.otAdj)}`:""}`)}
+  <details class="field"><summary style="cursor:pointer;font-weight:600;font-size:14px;padding:4px 0">Other pay items</summary><div class="grid2" style="margin-top:8px">
+    ${f("basic","Basic salary",e.basic)}
+    ${f("allow","Allowances",e.allow)}
+    ${f("ded","Deductions",e.ded,e.dedLabel?esc(e.dedLabel):"")}
+  </div></details>
+  <div class="compare" id="compare"></div>
+  <div class="field" id="proj-field" style="display:none"><label for="f-proj">Project for the overtime change</label>
+    <select id="f-proj"><option value="">Not allocated to a project</option>${Object.keys(PROJECTS).map(k=>`<option value="${k}">${esc(PROJECTS[k])}</option>`).join("")}</select>
+    <div class="hint">Finance will see this amount against the project you choose.</div></div>
+  <div class="field"><label for="f-reason">Reason for change <span class="muted" style="font-weight:400">(required)</span></label>
+    <textarea id="f-reason" placeholder="e.g. Supervisor confirmed 6 extra hours at Taweelah"></textarea><div class="err-msg" id="e-reason"></div></div>`;
+  openSheet("Edit pay · "+esc(e.name),`${e.code} · ${esc(e.role)} · ${RUN.label}`,body,
+    `<button class="btn" data-action="close">Cancel</button><button class="btn primary" id="btn-save" data-action="save" data-id="${id}" disabled>Save change</button>`,
+    bd=>{bd.querySelectorAll("input,textarea,select").forEach(x=>x.addEventListener("input",()=>updateCompare(id)));updateCompare(id);});
+}
+function readForm(id){
+  const e=emp(id),c=calc(e);
+  const cur={basic:e.basic,allow:e.allow,ot:c.ot,ded:e.ded};
+  const nv={},errs={};
+  ["basic","allow","ot","ded"].forEach(k=>{const el=document.getElementById("f-"+k);const p=parseMoney(el.value);if(p.err)errs[k]=p.err;else nv[k]=p.v;});
+  if(!errs.ded&&!errs.basic&&!errs.allow&&!errs.ot&&nv.ded>nv.basic+nv.allow+nv.ot)errs.ded="Deductions can't be more than gross pay";
+  return {e,c,cur,nv,errs};
+}
+function updateCompare(id){
+  const {e,cur,nv,errs}=readForm(id);
+  ["basic","allow","ot","ded"].forEach(k=>{document.getElementById("e-"+k).textContent=errs[k]||"";document.getElementById("w-"+k).classList.toggle("err",!!errs[k]);});
+  const labels={basic:"Basic salary",allow:"Allowances",ot:"Overtime",ded:"Deductions"};
+  const box=document.getElementById("compare");
+  const ok=!Object.keys(errs).length;
+  const changed=ok?["basic","allow","ot","ded"].filter(k=>nv[k]!==cur[k]):[];
+  document.getElementById("proj-field").style.display=(ok&&nv.ot!==cur.ot)?"block":"none";
+  const reason=document.getElementById("f-reason").value.trim();
+  const save=document.getElementById("btn-save");
+  if(!ok){box.innerHTML='<div class="calm">Fix the highlighted amount to see the effect.</div>';save.disabled=true;return;}
+  if(!changed.length){box.innerHTML='<div class="calm">Change an amount to preview its effect before saving.</div>';save.disabled=true;return;}
+  const netBefore=cur.basic+cur.allow+cur.ot-cur.ded, netAfter=nv.basic+nv.allow+nv.ot-nv.ded;
+  const runBefore=totals().net, runAfter=runBefore+(netAfter-netBefore);
+  box.innerHTML=`<div class="line" style="font-size:12.5px;color:var(--muted)"><span>Before you save</span><span>Old → New (change)</span></div>`+
+    changed.map(k=>`<div class="line"><span class="k">${labels[k]}</span><span class="v num">${m(cur[k])} → <b>${m(nv[k])}</b> <span class="delta">(${sm(k==="ded"?nv[k]-cur[k]:nv[k]-cur[k])})</span></span></div>`).join("")+
+    `<div class="line net-line"><span>Take-home pay</span><span class="v num">${m(netBefore)} → ${m(netAfter)} <span class="delta">(${sm(netAfter-netBefore)})</span></span></div>`+
+    `<div class="line"><span class="k">Employees' net pay</span><span class="v num">${m(runBefore)} → ${m(runAfter)}</span></div>`;
+  document.getElementById("e-reason").textContent=reason.length&&reason.length<5?"Add a little more detail (at least 5 characters)":"";
+  save.disabled=reason.length<5;
+}
+function saveEdit(id){
+  if(ui.busy)return;
+  const {e,c,cur,nv,errs}=readForm(id);
+  const reason=document.getElementById("f-reason").value.trim();
+  if(Object.keys(errs).length||reason.length<5||!editable())return;
+  const changed=["basic","allow","ot","ded"].filter(k=>nv[k]!==cur[k]);
+  if(!changed.length)return;
+  ui.busy=true;
+  const labels={basic:"Basic salary",allow:"Allowances",ot:"Overtime",ded:"Deductions"};
+  const runBefore=totals().net, netBefore=c.net;
+  const project=document.getElementById("f-proj").value;
+  changed.forEach(k=>{
+    if(k==="ot"){S.adjustments.push({id:"A-"+(S.seq++),emp:id,amount:nv.ot-cur.ot,project,reason});}
+    else if(k==="basic")e.basic=nv.basic; else if(k==="allow")e.allow=nv.allow; else e.ded=nv.ded;
+    log({kind:"edit",emp:id,title:labels[k]+" changed"+(k==="ot"&&project?" · allocated to "+project:""),field:labels[k],from:m(cur[k]),to:m(nv[k]),reason});
+  });
+  const netAfter=calc(e).net, runAfter=totals().net;
+  S.lastChange={name:e.name,lines:changed.map(k=>labels[k]+" "+m(cur[k])+" → "+m(nv[k])),netBefore,netAfter,runBefore,runAfter};
+  closeSheet();ui.tab="employees";render();
+  toast(`Saved. Net payroll ${m(runBefore)} → ${m(runAfter)}`);
+  setTimeout(()=>{ui.busy=false;},300);
+  const r=document.getElementById("receipt");if(r&&!tour.on)r.scrollIntoView({block:"center",behavior:"smooth"});
+}
+
+const L={
+ en:{t:"Payslip",period:"Pay period",date:"Pay date",method:"Payment method",status:"Run status",earn:"Earnings",basic:"Basic salary",allow:"Allowances",ot:"Overtime",gross:"Gross earnings",ded:"Deductions",none:"None",net:"Net pay (AED)",card:"Payroll card",bank:"Bank account"},
+ ar:{t:"كشف الراتب",period:"فترة الراتب",date:"تاريخ الدفع",method:"طريقة الدفع",status:"حالة الدفعة",earn:"المستحقات",basic:"الراتب الأساسي",allow:"البدلات",ot:"العمل الإضافي",gross:"إجمالي المستحقات",ded:"الاستقطاعات",none:"لا يوجد",net:"صافي الراتب (درهم)",card:"بطاقة رواتب",bank:"حساب بنكي"},
+ hi:{t:"वेतन पर्ची",period:"वेतन अवधि",date:"भुगतान तिथि",method:"भुगतान का तरीका",status:"स्थिति",earn:"आय",basic:"मूल वेतन",allow:"भत्ते",ot:"ओवरटाइम",gross:"कुल आय",ded:"कटौतियाँ",none:"कोई नहीं",net:"शुद्ध वेतन (AED)",card:"पेरोल कार्ड",bank:"बैंक खाता"}};
+function payslipHTML(id,lang){
+  const e=emp(id),c=calc(e),T=L[lang||"en"]||L.en,rtl=lang==="ar";
+  const byProj={};c.counted.forEach(r=>{byProj[r.project]=byProj[r.project]||{h:0,a:0,prov:false};byProj[r.project].h+=r.hours;byProj[r.project].a+=recAmt(r);if(r.status==="pending")byProj[r.project].prov=true;});
+  const status=S.status==="paid"?`Paid through WPS (simulated) · ${esc(S.paidAt)}`:S.status==="approved"?`Approved by Finance (simulated) · ${esc(S.approvedAt)}`:S.status==="submitted"?"Submitted to Finance · not yet approved":"Draft · not yet approved by Finance";
+  return `<div class="slip" dir="${rtl?"rtl":"ltr"}" lang="${lang||"en"}">
+  <div class="slip-head"><div><h3>${T.t} · <bdi>${RUN.label}</bdi></h3><div class="muted" dir="ltr">EHV payroll concept · sample data</div></div><div style="text-align:${rtl?"left":"right"}" dir="ltr"><div><b>${esc(e.name)}</b></div><div class="muted">${e.code} · ${esc(e.role)}</div><div class="muted">${esc(e.site)}</div></div></div>
+  <div class="slip-grid"><div><span class="muted">${T.period}</span><span><bdi>${RUN.period}</bdi></span></div><div><span class="muted">${T.date}</span><span><bdi>${RUN.payDate}</bdi></span></div>
+  <div><span class="muted">${T.method}</span><span>${e.payBy==="Payroll card"?T.card:T.bank} · <bdi>WPS</bdi></span></div><div><span class="muted">${T.status}</span><span><bdi>${status}</bdi></span></div></div>
+  <div class="section-title">${T.earn}</div>
+  <div class="lines">
+   <div class="line"><span class="k">${T.basic}</span><span class="v num" dir="ltr">${m(e.basic)}</span></div>
+   <div class="line"><span class="k">${T.allow}</span><span class="v num" dir="ltr">${m(e.allow)}</span></div>
+   <div class="line"><span class="k">${T.ot} (<bdi>${c.hours} h</bdi>)</span><span class="v num" dir="ltr">${m(c.ot)}</span></div>
+   ${Object.keys(byProj).map(p=>`<div class="line sub" dir="ltr"><span>${p} ${esc(PROJECTS[p])} · ${byProj[p].h} h${byProj[p].prov?" (incl. provisional)":""}</span><span class="num">${m(byProj[p].a)}</span></div>`).join("")}
+   ${c.adj.map(a=>`<div class="line sub" dir="ltr"><span>Adjustment${a.project?" · "+a.project:""} · ${esc(a.reason)}</span><span class="num">${sm(a.amount)}</span></div>`).join("")}
+   <div class="line total"><span>${T.gross}</span><span class="num" dir="ltr">${m(c.gross)}</span></div>
+  </div>
+  <div class="section-title">${T.ded}</div>
+  <div class="lines"><div class="line"><span class="k">${e.dedLabel?esc(e.dedLabel):T.none}</span><span class="v num" dir="ltr">${m(e.ded)}</span></div></div>
+  <div class="slip-net"><span>${T.net}</span><b class="num" dir="ltr">${m(c.net)}</b></div>
+  <div class="slip-foot" dir="ltr">Demonstration only. Sample data. No bank or WPS file is produced by this concept. Amounts calculated to the nearest fils.</div></div>`;
+}
+function openSlip(id){
+  const e=emp(id),lang=ui.slipLang||e.lang||"en";ui.slipLang=null;
+  const seg=`<div class="seg" role="group" aria-label="Payslip language">${[["en","English"],["ar","العربية"],["hi","हिन्दी"]].map(([k,l])=>`<button data-action="slip-lang" data-lang="${k}" data-id="${id}" aria-pressed="${lang===k}">${l}</button>`).join("")}</div><p class="calm" style="margin:6px 0 12px">Workers see this on their phone in the language they choose${e.lang!=="en"?` (${esc(e.name)} chose ${({ar:"Arabic",hi:"Hindi"})[e.lang]})`:""}.</p>`;
+  openSheet("Payslip",esc(e.name)+" · "+RUN.label,seg+payslipHTML(id,lang),
+    `<button class="btn" data-action="close">Close</button><button class="btn primary" data-action="print" data-id="${id}">${hosted()?"Download payslip":"Print or save PDF"}</button>`);
+}
+function openSIF(){
+  const t=totals(),pad=n=>String(n).padStart(4,"0");
+  const rows=S.employees.map((e,i)=>{const c=calc(e);return `<tr><td>EDR</td><td>••••••••••${pad(1001+i)}</td><td>${e.payBy==="Payroll card"?"Card ••"+pad(1001+i):"IBAN AE•• "+pad(1001+i)}</td><td class="r">31</td><td class="r">${m(e.basic+e.allow-e.ded)}</td><td class="r">${m(c.ot)}</td></tr>`;}).join("");
+  const fixed=S.employees.reduce((a,e)=>a+e.basic+e.allow-e.ded,0),varp=S.employees.reduce((a,e)=>a+calc(e).ot,0);
+  const ok=fixed+varp===t.net;
+  openSheet("WPS salary file preview","Salary Information File (SIF) · sample, not sent anywhere",`
+  <p class="calm" style="margin-top:0">A real SIF has one <b>EDR</b> line per employee and one <b>SCR</b> control line with the totals. If the count or total is off by even one dirham, the bank rejects the whole file, so the software checks this before sending.</p>
+  <div class="tscroll"><table class="tbl sif"><thead><tr><th>Type</th><th>Employee ID</th><th>Account / card</th><th class="r">Days</th><th class="r">Fixed pay*</th><th class="r">Variable pay</th></tr></thead><tbody>${rows}</tbody>
+  <tfoot><tr><td>SCR</td><td>Employer ••••</td><td>${S.employees.length} records</td><td></td><td class="r">${m(fixed)}</td><td class="r">${m(varp)}</td></tr></tfoot></table></div>
+  <div class="${ok?"done":"pt"}" style="margin-top:12px">${ok?`✓ Reconciled: ${S.employees.length} employee lines = ${S.employees.length} records in the control line, and the file total AED ${m(fixed+varp)} matches net pay AED ${m(t.net)} exactly.`:"Totals don't reconcile."}</div>
+  <p class="calm">*Fixed pay shown after deductions; variable pay is overtime. IDs, routing codes and accounts are masked sample values. Real files follow the WPS agent bank's exact format.</p>`,'<button class="btn primary" data-action="close">Close</button>');
+  const sh=document.querySelector("#sheet .sheet");if(sh&&innerWidth>700)sh.style.maxWidth="min(820px,94vw)";
+}
+async function printSlip(id){
+  if(hosted()){
+    const css=[...document.querySelectorAll("style")].map(x=>x.textContent).join("\n");
+    const doc="<!DOCTYPE html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>Payslip "+esc(emp(id).name)+" "+RUN.label+"</title><style>"+css+"body{background:#fff;padding:24px;max-width:720px;margin:0 auto}</style></head><body>"+payslipHTML(id)+"</body></html>";
+    const ok=await saveFile("payslip-"+emp(id).code+"-2026-12.html",doc,"text/html;charset=utf-8");
+    toast(ok?"Payslip saved · open it and print or save as PDF":"Download isn't available in this view");
+    return;
+  }
+  const pa=document.getElementById("printArea");pa.innerHTML=payslipHTML(id);
+  document.body.classList.add("print-slip");
+  const done=()=>{document.body.classList.remove("print-slip");window.removeEventListener("afterprint",done);};
+  window.addEventListener("afterprint",done);window.print();setTimeout(done,1500);
+}
+
+/* ---------- workflow ---------- */
+function submitRun(){
+  if(S.status!=="draft")return;
+  if(ui.role!=="hr"){toast("Switch to HR to submit");return;}
+  const items=reviewItems();
+  if(items.length){
+    openSheet("Resolve exceptions first","",
+      `<p>${items.length} ${items.length===1?"check needs":"checks need"} a decision first. Finance should only ever see a clean, explained pay run.</p>`+
+      items.map(i=>`<div class="recrow"><b>${CHK[i.type]}</b> · ${esc(emp(i.rec.emp).name)}<div class="b">${SEV[i.type]} · ${PHASE[i.type]==="pre"?"before calculation":"after calculation"}</div></div>`).join(""),
+      `<button class="btn" data-action="close">Close</button><button class="btn primary" data-action="goto-review">View exceptions</button>`);
+    log({kind:"blocked",title:"Submission blocked: "+items.length+" open review item"+(items.length>1?"s":"")});
+    return;
+  }
+  S.status="submitted";S.submittedAt=now();S.preparedBy=HR_USER;
+  log({kind:"flow",title:"Pay run submitted to Finance · net AED "+m(totals().net)});
+  render();toast("Submitted to Finance");
+}
+function approveRun(){
+  if(S.status!=="submitted")return;
+  if(ui.role!=="fin"){openSheet("Approval needs a different person","",`<p>This run was prepared by <b>${esc(S.preparedBy||HR_USER)}</b>. The person who prepares payroll can't also approve it. Switch to the Finance manager to approve.</p>`,`<button class="btn" data-action="close">Close</button><button class="btn primary" data-action="role" data-role="fin">Switch to Finance</button>`);return;}
+  S.status="approved";S.approvedAt=now();S.approvedBy=FIN_USER;
+  log({kind:"flow",actor:FIN_USER,title:"Pay run approved and locked · net AED "+m(totals().net)});
+  log({kind:"flow",actor:"System",title:"Labour cost posted to project accounts (simulated) · AED "+m(totals().gross)});
+  render();toast("Approved by Finance (simulated). Run locked.");
+}
+function returnRun(){
+  if(S.status!=="submitted"||ui.role!=="fin")return;
+  S.status="draft";log({kind:"flow",actor:FIN_USER,title:"Returned to HR for changes"});render();
+}
+function dupExclude(rid){
+  if(!hrOnly())return;const r=S.records.find(x=>x.id===rid);if(!r||r.status!=="duplicate")return;
+  r.status="excluded";r.note="Excluded as duplicate of the original record; kept on file";
+  log({kind:"review",emp:r.emp,title:"Duplicate timesheet "+rid+" excluded",reason:"Same week, project and hours as the original record, submitted twice. Original kept; duplicate not paid."});
+  render();toast("Duplicate excluded. Original kept.");
+}
+function pendApprove(rid){
+  if(!hrOnly())return;const r=S.records.find(x=>x.id===rid);if(!r||r.status!=="pending")return;
+  r.status="approved";r.by="Khalid M. (recorded by HR, simulated)";r.note="";
+  log({kind:"review",emp:r.emp,title:"Supervisor approval recorded for "+rid,reason:"Site supervisor confirmed "+r.hours+" h on "+r.project+" (simulated)."});
+  render();toast("Approval recorded");
+}
+function limitKeep(rid){
+  if(!hrOnly())return;const r=S.records.find(x=>x.id===rid);if(!r||r.status!=="limit")return;
+  r.status="approved";r.note="3 h on "+r.day+" kept: urgent work recorded";
+  log({kind:"review",emp:r.emp,title:"Overtime over 2 h on "+r.day+" kept ("+rid+")",reason:"Supervisor confirmed urgent work to prevent a serious loss or accident (e.g. emergency outage). Reason kept on file."});
+  render();toast("Kept, with the reason on file");
+}
+function limitCap(rid){
+  if(!hrOnly())return;const r=S.records.find(x=>x.id===rid);if(!r||r.status!=="limit")return;
+  const before=totals().net,cut=r.dayHours-2;r.hours-=cut;r.dayHours=2;r.status="approved";r.note="Capped at 2 h on "+r.day;
+  log({kind:"review",emp:r.emp,title:"Overtime on "+r.day+" capped at 2 h ("+rid+")",field:"Net payroll",from:m(before),to:m(totals().net),reason:"No urgent-work reason given, so only the legal 2 h is paid; the timesheet is corrected."});
+  render();toast("Capped at 2 h");
+}
+function pendHold(rid){
+  if(!hrOnly())return;const r=S.records.find(x=>x.id===rid);if(!r||r.status!=="pending")return;
+  const before=totals().net;r.status="held";r.note="Moved to next month's run";
+  log({kind:"review",emp:r.emp,title:"Timesheet "+rid+" held to next run",field:"Net payroll",from:m(before),to:m(totals().net),reason:"No supervisor approval before cut-off."});
+  render();toast("Held to next month");
+}
+function csvCell(v){v=String(v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}
+function buildCSV(){
+  const rows=[];const t=totals();const items=reviewItems();
+  rows.push(["Internal review CSV · fictional sample data · not a bank file or WPS/SIF file"]);
+  rows.push(["Pay run",RUN.label],["Pay date",RUN.payDate],["Status",S.status==="paid"?"Paid through WPS (simulated) "+S.paidAt:S.status==="approved"?"Approved by Finance (simulated) "+S.approvedAt:S.status==="submitted"?"Submitted to Finance, not approved":"Draft, not approved"],["Open review items",items.length],[]);
+  rows.push(["Employee ID","Name","Role","Basic (AED)","Allowances (AED)","Overtime (AED)","Overtime hours counted","Gross (AED)","Deductions (AED)","Net pay (AED)","Status"]);
+  S.employees.forEach(e=>{const c=calc(e);rows.push([e.code,e.name,e.role,plain(e.basic),plain(e.allow),plain(c.ot),c.hours,plain(c.gross),plain(e.ded),plain(c.net),empOpen(e.id)?"Needs review":empChanged(e.id)?"Changed":"Ready"]);});
+  rows.push(["TOTAL","","",plain(S.employees.reduce((s,e)=>s+e.basic,0)),plain(S.employees.reduce((s,e)=>s+e.allow,0)),plain(S.employees.reduce((s,e)=>s+calc(e).ot,0)),"",plain(t.gross),plain(t.ded),plain(t.net),""],[]);
+  rows.push(["Overtime cost allocated to projects (basic pay and allowances not allocated)"],["Project code","Project","Hours","Amount (AED)"]);
+  const map=projectAlloc();Object.keys(PROJECTS).forEach(k=>rows.push([k,PROJECTS[k],map[k].hours,plain(map[k].amt)]));
+  if(map._none.amt)rows.push(["None","HR adjustments not allocated to a project","",plain(map._none.amt)]);
+  rows.push([]);rows.push(["Labour cost by project (salary, allowances and overtime)"],["Cost centre","Salary & allowances (AED)","Overtime (AED)","Total (AED)"]);
+  {const lc=labourCost();Object.keys(lc).forEach(k=>rows.push([k==="OH"?"Overheads":k+" "+PROJECTS[k],plain(lc[k].base),plain(lc[k].ot),plain(lc[k].base+lc[k].ot)]));}
+  rows.push([]);rows.push(["Journal entry (sample)"],["Account","Cost centre","Debit (AED)","Credit (AED)"]);journal().forEach(l=>rows.push([l.acc,l.cc,l.dr?plain(l.dr):"",l.cr?plain(l.cr):""]));
+  {const pm=payMix();rows.push([]);rows.push(["Payment split (sample)"],["Bank transfer",pm.bank.n,plain(pm.bank.a)],["Payroll card",pm.card.n,plain(pm.card.a)]);}
+  rows.push([]);rows.push(["Change history (newest first)"],["Time","User","Employee","Change","Old","New","Reason"]);
+  S.history.forEach(h=>rows.push([h.t,h.actor,h.emp?emp(h.emp).name:"",h.title,h.from||"",h.to||"",h.reason||""]));
+  return "﻿"+rows.map(r=>r.map(csvCell).join(",")).join("\r\n");
+}
+const CSV_NAME="payrun-2026-12-internal-review.csv";
+const hosted=()=>!!(window.claude&&typeof window.claude.use==="function");
+async function saveFile(filename,data,mime){
+  if(hosted()){
+    let dl=null;try{dl=await window.claude.use("downloads");}catch(_){}
+    if(!dl)return false;
+    try{await dl.save({filename,data});return true;}catch(_){return false;}
+  }
+  const blob=new Blob([data],{type:mime});
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=filename;
+  document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1000);
+  return true;
+}
+async function exportCSV(){
+  const csv=buildCSV();window.__lastCSV=csv;
+  log({kind:"flow",actor:S.status==="approved"?FIN_USER:HR_USER,title:"Internal review CSV exported · net AED "+m(totals().net)});
+  if(ui.tab==="history")render();
+  const ok=await saveFile(CSV_NAME,csv,"text/csv;charset=utf-8");
+  if(ok){toast("CSV ready · open it in Excel");return;}
+  openSheet("Internal review CSV","Download isn't available here, so copy it instead",
+    `<p class="calm" style="margin-top:0">Paste into a blank Excel sheet or a .csv file. Same figures as the screen.</p><textarea id="csv-text" readonly style="min-height:220px;font-size:13px;text-align:left">${esc(csv.replace(/^\ufeff/,""))}</textarea>`,
+    '<button class="btn" data-action="close">Close</button><button class="btn primary" data-action="csv-copy">Copy CSV</button>');
+}
+async function copyCSV(){
+  const t=document.getElementById("csv-text");if(!t)return;
+  try{await navigator.clipboard.writeText(t.value);toast("Copied");}catch(_){t.focus();t.select();toast("Selected · press copy");}
+}
+function resetDemo(skipConfirm){
+  if(!skipConfirm){openSheet("Reset the demo?","","<p>This puts every amount, review item and approval back to the original sample, and clears the history.</p>",'<button class="btn" data-action="close">Cancel</button><button class="btn primary" data-action="reset-yes" id="btn-reset-yes">Reset demo</button>');return;}
+  S=seed();ui.tab="employees";ui.site="";ui.role="hr";closeSheet();render();toast("Demo reset to the original sample");
+}
+let toastT;
+let toastQuiet=false;
+function toast(msg){if(toastQuiet){toastQuiet=false;return;}if(typeof tour!=="undefined"&&tour.on)return;let el=document.getElementById("toast");if(!el){el=document.createElement("div");el.id="toast";el.className="toast";el.setAttribute("role","status");document.body.appendChild(el);}el.textContent=msg;el.style.display="block";clearTimeout(toastT);toastT=setTimeout(()=>el.style.display="none",2600);}
+
+/* ---------- guided walkthrough (drives the real screens) ---------- */
+const vis1=(...sels)=>{for(const q of sels){const el=document.querySelector(q);if(el&&el.offsetParent!==null){const r=el.getBoundingClientRect();if(r.width&&r.height)return el;}}return null;};
+function tourPrep(){ /* put the run into the state the tour expects */ }
+const tour={on:false,i:0,
+  steps:[
+    {k:"Command centre",t:"The month, phase by phase",x:"Six phases, each with an owner and a date: <b>hours in → checks → calculate & compare → approve → pay → post to accounts</b>. Orange means something needs attention now.",w:"This is how SAP's Payroll Control Center and Workday's Pay Cycle Command Center run payroll. Nobody has to ask \"where are we?\"",el:()=>vis1("#phases"),go:()=>{closeSheet();ui.role="hr";ui.tab="employees";render();window.scrollTo(0,0);}},
+    {k:"Site hours",t:"Verified at site, signed by the worker",x:"Each overtime timesheet shows its source (<b>face check</b>, <b>app + GPS</b>, or <b>typed by a foreman</b>) and whether the worker <b>signed</b> his own hours.",w:"Verified hours stop paying for time nobody worked. Signatures protect the company: one US contractor won a wage claim using its workers' signed timesheets.",el:()=>vis1("#tslist"),go:()=>{closeSheet();ui.tab="timesheets";render();window.scrollTo(0,0);}},
+    {k:"Checks",t:"Checks before calculation",x:"Four problems are caught before any money is calculated: <b>hours sent twice</b>, <b>3 hours' overtime in a day</b>, <b>unapproved overtime</b> and a worker with <b>no payroll card on file</b>, who couldn't have been paid through WPS.",w:"SAP calls these pre-payroll validations. Each has a severity, so Critical problems are fixed first.",el:()=>vis1("#ex-pre"),go:()=>{closeSheet();ui.tab="exceptions";render();window.scrollTo(0,0);}},
+    {k:"Checks",t:"Sorted in seconds, each with a reason",x:"Duplicate excluded, urgent work confirmed, supervisor approval recorded, card details added. Every decision is saved with who made it and why.",w:"Fast to clear, but never silent. The reasons are the audit trail.",el:()=>vis1("#ex-pre"),go:()=>{ui.role="hr";ui.tab="exceptions";render();const d=S.records.find(r=>r.status==="duplicate");if(d)dupExclude(d.id);const l=S.records.find(r=>r.status==="limit");if(l)limitKeep(l.id);const p=S.records.find(r=>r.status==="pending");if(p)pendApprove(p.id);S.employees.filter(e=>e.cardMissing).forEach(e=>fixData(e.id));ui.tab="exceptions";render();window.scrollTo(0,0);}},
+    {k:"Compare",t:"Checks after calculation: vs last month",x:"Every person's pay is compared with November. Imran's is <b>19.6% higher</b>, which is over the ±15% limit, so it needs a reason before approval: more approved overtime on the Hassyan cable pull.",w:"Oracle and Workday both flag pay that moves more than 10–15% from the last period, and ADP now uses AI for the same thing. It catches typos like 4,250 instead of 425 before payday.",el:()=>vis1("#ex-post"),go:()=>{ui.tab="exceptions";render();setTimeout(()=>{const el=document.getElementById("ex-post");if(el)el.scrollIntoView({block:"center"});tour.place();},30);}},
+    {k:"Edit pay",t:"A supervisor says Joseph is owed AED 100",x:"Imran's change is explained. Now HR fixes Joseph's overtime, <b>325 → 425</b>. The panel shows the effect before saving: take-home <b>3,500 → 3,600</b>, total <b>42,225 → 42,325</b>. A project and a reason are required.",w:"Seeing the difference first stops typing mistakes, and the reason stays on record.",el:()=>vis1("#compare"),go:()=>{explainVar("E102");closeSheet();ui.tab="employees";render();openEdit("E103");setTimeout(()=>{const set=(id,v)=>{const e=document.getElementById(id);if(e){e.value=v;e.dispatchEvent(new Event("input",{bubbles:true}));}};set("f-ot","425");set("f-proj","P-2211");set("f-reason","Supervisor confirmed missed overtime at Taweelah");tour.place();},60);}},
+    {k:"Saved",t:"Saved: the total moves and says why",x:"Joseph takes home 3,600 and the total is 42,325. The blue line explains the change; the comparison with November updates too.",w:"Nobody has to work out why this month differs from the draft.",el:()=>vis1("#receipt"),go:()=>{if(!S.adjustments.some(a=>a.emp==="E103")){if(!document.getElementById("btn-save"))openEdit("E103");const set=(id,v)=>{const e=document.getElementById(id);if(e){e.value=v;e.dispatchEvent(new Event("input",{bubbles:true}));}};set("f-ot","425");set("f-proj","P-2211");set("f-reason","Supervisor confirmed missed overtime at Taweelah");saveEdit("E103");}else{closeSheet();ui.tab="employees";render();}window.scrollTo(0,0);}},
+    {k:"Two people",t:"HR submits, but can't approve",x:"HR submits the run. The <b>Approve</b> button only works for a different person: the Finance manager. You can switch roles at the top right.",w:"\"The person entering the data should not be the person approving it\" is the most basic payroll control. It stops both mistakes and fraud.",el:()=>vis1("#waiting"),go:()=>{closeSheet();ui.role="hr";if(S.status==="draft")submitRun();ui.role="fin";ui.tab="employees";render();window.scrollTo(0,0);}},
+    {k:"Approval",t:"Finance approves once, everything locks",x:"The Finance manager approves the checked total. Pay lines lock, and labour cost and end-of-service accruals post to the project accounts automatically.",w:"Two sign-offs, no changes after approval, and nobody retypes payroll into the accounts.",el:()=>vis1("#approved"),go:()=>{closeSheet();ui.role="fin";if(S.status==="submitted")approveRun();ui.tab="employees";render();window.scrollTo(0,0);}},
+    {k:"Project costs",t:"What each project really cost",x:"Salary, overtime and the <b>end-of-service accrual</b> for Hassyan, Taweelah, the EV sites and head office, plus the balanced entry for the accounts.",w:"Gratuity builds up every month (21 or 30 days' basic per year). Accruing it monthly means no surprise when someone leaves, and each job carries its true cost.",el:()=>vis1("#costs"),go:()=>{closeSheet();ui.tab="projects";render();window.scrollTo(0,0);}},
+    {k:"WPS file",t:"A salary file that reconciles to the dirham",x:"One line per employee (<b>EDR</b>) and one control line (<b>SCR</b>) with the count and total. The software confirms they match net pay exactly before anything is sent.",w:"Banks reject the whole file if the totals are off by even one dirham, and a rejected file counts as a late payment.",el:()=>vis1(".sif"),go:()=>{ui.tab="employees";render();openSIF();}},
+    {k:"Paid",t:"Paid, and the worker can read his payslip",x:"Finance releases salaries: bank transfers for staff and payroll cards for site workers. Imran opens his payslip on his phone in <b>Hindi</b>; others can pick Arabic or English.",w:"Many site workers don't read English well. Payslips they understand mean fewer disputes and fewer calls to HR.",el:()=>vis1(".slip"),go:()=>{closeSheet();ui.role="fin";if(S.status==="approved")releasePay();ui.tab="employees";render();ui.slipLang="hi";openSlip("E102");}},
+    {k:"Summary",t:"That's the best-practice model",x:"Verified hours, checks before and after calculation, two-person approval, costs and gratuity on every project, a WPS file that reconciles, and payslips workers can read.",w:"EHV doesn't need SAP to get this. A UAE payroll product, set up this way, does it for about 320 people. I'd be glad to help choose it, set it up and check the first runs.<span class=\"tby\">Yaseen Shafi · +971 50 412 9077 · yaseenshafi15@gmail.com</span>",el:()=>null,go:()=>{closeSheet();ui.tab="activity";render();window.scrollTo(0,0);}}
+  ],
+  start(){hideIntro();toastQuiet=true;resetDemo(true);this.on=true;this.i=0;document.body.classList.add("touring");this.build();if(this.steps[0].go)this.steps[0].go();this.show();},
+  stop(){this.on=false;document.body.classList.remove("touring");["spot","tcard","tcatch"].forEach(id=>{const e=document.getElementById(id);if(e)e.remove();});cancelAnimationFrame(this.raf);},
+  build(){
+    if(!document.getElementById("tcatch")){const c=document.createElement("div");c.id="tcatch";document.body.appendChild(c);}
+    if(!document.getElementById("spot")){const sp=document.createElement("div");sp.id="spot";document.body.appendChild(sp);}
+    if(!document.getElementById("tcard")){const c=document.createElement("div");c.id="tcard";c.setAttribute("role","dialog");c.setAttribute("aria-label","Guided tour");document.body.appendChild(c);}
+    const loop=()=>{if(!this.on)return;this.place();this.raf=requestAnimationFrame(loop);};this.raf=requestAnimationFrame(loop);
+  },
+  show(){
+    const s=this.steps[this.i],n=this.steps.length,last=this.i===n-1,c=document.getElementById("tcard");
+    c.innerHTML=`<div class="tk"><span>${esc(s.k)}</span><span>${this.i+1} / ${n}</span></div><div class="tbar"><i style="width:${(this.i+1)/n*100}%"></i></div>
+      <h3>${s.t}</h3><p>${s.x}</p><div class="tw"><b>Why it matters</b>${s.w}</div>
+      <div class="tbtn"><button class="btn small${last?" tclose":""}" data-action="tour-stop">${last?"Close":"Exit tour"}</button><span style="flex:1"></span>${this.i?'<button class="btn small" data-action="tour-back">Back</button>':""}${last?'<button class="btn small" data-action="tour-replay">Replay</button><button class="btn small primary" data-action="tour-stop">Explore the demo</button>':'<button class="btn small primary" data-action="tour-next" id="tour-next">Next</button>'}</div>`;
+    this.scrolled=false;this.place();
+    setTimeout(()=>{const b=c.querySelector(".btn.primary");if(b)b.focus({preventScroll:true});},50);
+  },
+  place(){
+    const s=this.steps[this.i],sp=document.getElementById("spot"),c=document.getElementById("tcard");if(!sp||!c)return;
+    const el=s.el(),W=innerWidth,H=innerHeight,mob=W<700;
+    if(!el){sp.style.cssText="left:50%;top:50%;width:0;height:0";c.className="center";c.style.cssText="";return;}
+    if(!this.scrolled){this.scrolled=true;const r0=el.getBoundingClientRect();const room=mob?H*.44:H;if(r0.top<70||r0.bottom>room){const inSheet=el.closest(".sheet-b");if(inSheet){el.scrollIntoView({block:"center"});}else{window.scrollBy(0,r0.top-(mob?80:120));}}}
+    const r=el.getBoundingClientRect(),pad=6;
+    sp.style.cssText=`left:${r.left-pad}px;top:${r.top-pad}px;width:${r.width+pad*2}px;height:${r.height+pad*2}px`;
+    if(mob){c.className="dock";c.style.cssText="";return;}
+    c.className="float";const cw=Math.min(400,W-32),ch=c.offsetHeight;
+    let x,y;
+    const inDrawer=!!el.closest(".sheet");
+    if(inDrawer){x=Math.max(16,r.left-cw-28);y=Math.min(Math.max(16,r.top),H-ch-16);}
+    else if(H-r.bottom>ch+24){y=r.bottom+16;x=Math.min(Math.max(16,r.left),W-cw-16);}
+    else if(r.top>ch+24){y=r.top-ch-16;x=Math.min(Math.max(16,r.left),W-cw-16);}
+    else{y=H-ch-16;x=W-cw-16;}
+    c.style.left=x+"px";c.style.top=y+"px";c.style.width=cw+"px";
+  },
+  highlight(){if(this.on)this.place();},
+  next(){if(this.i>=this.steps.length-1){this.stop();return;}this.i++;const s=this.steps[this.i];if(s.go)s.go();this.show();},
+  back(){if(this.i<=0)return;const target=this.i-1;toastQuiet=true;resetDemo(true);this.i=0;for(let k=0;k<=target;k++){this.i=k;const s=this.steps[k];if(s.go)s.go();}this.i=target;this.show();}
+};
+function clearHL(){document.querySelectorAll(".tour-target").forEach(e=>e.classList.remove("tour-target"));}
+function vis(a,b){const A=document.getElementById(a),B=document.getElementById(b);if(A&&A.offsetParent)return A;return B;}
+function isOpen(id){return !!document.getElementById(id);}
+function ensureEdit(){if(!isOpen("btn-save"))openEdit("E103");}
+function setVal(id,v){const el=document.getElementById(id);if(!el)return;el.value=v;el.dispatchEvent(new Event("input",{bubbles:true}));}
+
+/* ---------- events ---------- */
+document.addEventListener("click",ev=>{
+  const b=ev.target.closest("[data-action]");if(!b)return;
+  const a=b.dataset.action,id=b.dataset.id;
+  if(b.disabled)return;
+  switch(a){
+    case "tab":ui.tab=b.dataset.tab;render();break;
+    case "site":ui.site=b.dataset.site;render();break;
+    case "edit":openEdit(id);break;
+    case "detail":openDetail(id);break;
+    case "slip":openSlip(id);break;
+    case "print":printSlip(id);break;
+    case "close":closeSheet();if(tour.on)tour.highlight();break;
+    case "save":saveEdit(id);break;
+    case "submit":submitRun();break;
+    case "approve":approveRun();break;
+    case "return":returnRun();break;
+    case "export":exportCSV();break;
+    case "goto-review":closeSheet();ui.tab="exceptions";render();break;
+    case "dup-exclude":dupExclude(id);break;
+    case "pend-approve":pendApprove(id);break;
+    case "pend-hold":pendHold(id);break;
+    case "release":releasePay();break;
+    case "role":closeSheet();setRole(b.dataset.role);break;
+    case "data-fix":fixData(id);break;
+    case "var-explain":explainVar(id);break;
+    case "sif":openSIF();break;
+    case "slip-lang":ui.slipLang=b.dataset.lang;openSlip(id);break;
+    case "lim-keep":limitKeep(id);break;
+    case "lim-cap":limitCap(id);break;
+    case "why":openWhy();break;
+    case "log":openLog();break;
+    case "reset":if(tour.on)tour.stop();resetDemo(false);break;
+    case "reset-yes":resetDemo(true);break;
+    case "csv-copy":copyCSV();break;
+    case "intro-skip":ui.introDismissed=true;render();break;
+    case "tour-start":tour.start();break;
+    case "tour-stop":tour.stop();break;
+    case "tour-next":tour.next();break;
+    case "tour-back":tour.back();break;
+    case "tour-replay":tour.stop();tour.start();break;
+    case "intro-next":introGo(introI+1);break;
+    case "intro-back":introGo(introI-1);break;
+    case "intro-dot":introGo(+b.dataset.i);break;
+    case "intro-open":showIntro(+(b.dataset.i||0));break;
+    case "intro-close":hideIntro();break;
+  }
+});
+document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&ui.sheet)closeSheet();});
+render();
+
+let introI=0;
+function introGo(i){const sl=[...document.querySelectorAll("#intro .isl")];introI=Math.max(0,Math.min(sl.length-1,i));sl.forEach((x,k)=>x.classList.toggle("on",k===introI));
+  document.getElementById("idots").innerHTML=sl.map((_,k)=>`<button data-action="intro-dot" data-i="${k}" aria-label="Screen ${k+1}" aria-current="${k===introI}"></button>`).join("");
+  const last=introI===sl.length-1,nx=document.getElementById("ib-next");nx.dataset.action=last?"tour-start":"intro-next";nx.textContent=last?"Start the tour":introI===0?"How it works →":"Next";
+  document.getElementById("ib-back").style.visibility=introI?"visible":"hidden";document.querySelector("#intro .ib").scrollTop=0;}
+function showIntro(i){if(tour.on)tour.stop();const o=document.getElementById("intro");o.hidden=false;document.body.style.overflow="hidden";introGo(i||0);}
+function hideIntro(){const o=document.getElementById("intro");if(o){o.hidden=true;}document.body.style.overflow="";}
+document.addEventListener("keydown",ev=>{
+  const o=document.getElementById("intro");
+  if(o&&!o.hidden){if(ev.key==="ArrowRight")introGo(introI+1);if(ev.key==="ArrowLeft")introGo(introI-1);if(ev.key==="Escape")hideIntro();return;}
+  if(tour.on){if(ev.key==="ArrowRight"||ev.key==="Enter"){ev.preventDefault();tour.next();}if(ev.key==="ArrowLeft")tour.back();if(ev.key==="Escape")tour.stop();}
+});
+if(/notour/.test(location.search+location.hash))hideIntro();else showIntro(0);
+</script>
+</body>
+</html>
